@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert } from 'react-native';
 
-import { TextPromptDialog } from '@/components/common/text-prompt-dialog';
+import { CategoryDialog } from '@/components/common/category-dialog';
 import { createCategory } from '@/db/categories';
 import { useCategories } from '@/hooks/use-habits';
 
@@ -25,7 +25,7 @@ export function CategoryField({ value, onChange }: Props) {
 
   const options = [
     { value: null, label: t('habitForm.noCategory') },
-    ...categories.map((c) => ({ value: c.id, label: c.name })),
+    ...categories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name })),
     { value: NEW, label: `+ ${t('habitForm.newCategory')}` },
   ];
 
@@ -37,16 +37,14 @@ export function CategoryField({ value, onChange }: Props) {
         onPress={(v) => (v === NEW ? setCreating(true) : onChange(v))}
       />
       {creating ? (
-        <TextPromptDialog
+        <CategoryDialog
           title={t('habitForm.newCategory')}
-          label={t('categories.nameLabel')}
           confirmLabel={t('common.add')}
-          emptyError={t('categories.nameRequired')}
           onDismiss={() => setCreating(false)}
-          onConfirm={async (name) => {
+          onConfirm={async (name, emoji) => {
             setCreating(false);
             try {
-              onChange(await createCategory(db, name));
+              onChange(await createCategory(db, name, emoji));
             } catch {
               Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
             }

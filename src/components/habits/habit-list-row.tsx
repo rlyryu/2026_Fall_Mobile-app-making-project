@@ -1,39 +1,39 @@
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple, useTheme } from 'react-native-paper';
 
-import { Border, Opacity, Radius, Size, Spacing } from '@/constants/theme';
-import { useSettings } from '@/hooks/use-settings';
+import { Border, Opacity, Size, Spacing } from '@/constants/theme';
 import type { Habit } from '@/lib/types';
-
-import { formatHabitSummary } from './habit-summary';
 
 interface Props {
   habit: Habit;
+  /** The habit's category emoji, shown before the name (the only category cue in the list). */
+  emoji?: string | null;
   onPress?: () => void;
-  /** Extra line under the summary (e.g. archived date). */
+  /** Extra line under the name (e.g. archived date). */
   note?: string;
   /** Trailing actions (e.g. restore/delete in the archive). */
   right?: ReactNode;
 }
 
-export function HabitListRow({ habit, onPress, note, right }: Props) {
-  const { t } = useTranslation();
+/** One habit in the Habits list: emoji + name. No subtitle; details live in the habit detail screen. */
+export function HabitListRow({ habit, emoji, onPress, note, right }: Props) {
   const theme = useTheme();
-  const { weekStart } = useSettings().settings;
   const secondary = { color: theme.colors.onSurfaceVariant, opacity: Opacity.secondaryText };
 
   const content = (
     <View style={styles.content}>
-      <View style={[styles.dot, { backgroundColor: habit.color }]} />
       <View style={styles.body}>
-        <Text variant="bodyLarge" numberOfLines={1}>
-          {habit.name}
-        </Text>
-        <Text variant="bodySmall" style={secondary} numberOfLines={1}>
-          {formatHabitSummary(habit, t, weekStart)}
-        </Text>
+        <View style={styles.nameLine}>
+          {emoji ? (
+            <Text style={styles.emoji} accessibilityElementsHidden importantForAccessibility="no">
+              {emoji}
+            </Text>
+          ) : null}
+          <Text variant="bodyLarge" numberOfLines={1} style={styles.name}>
+            {habit.name}
+          </Text>
+        </View>
         {note ? (
           <Text variant="bodySmall" style={secondary}>
             {note}
@@ -58,11 +58,13 @@ const styles = StyleSheet.create({
   row: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.sm,
-    minHeight: Size.touch + Spacing.sm,
+    minHeight: Size.touch,
     justifyContent: 'center',
     borderBottomWidth: Border.width,
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   body: { flex: 1, gap: Spacing.xs / 2 },
-  dot: { width: Size.habitDot, height: Size.habitDot, borderRadius: Radius.pill },
+  nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  name: { flexShrink: 1 },
+  emoji: { fontSize: 16, lineHeight: 20 },
 });

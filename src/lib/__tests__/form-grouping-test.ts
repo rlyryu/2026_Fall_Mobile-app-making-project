@@ -70,8 +70,8 @@ describe('habitToDraft', () => {
 
 describe('groupByCategory', () => {
   const cats: Category[] = [
-    { id: 1, name: 'A', sortOrder: 0, createdAt: 0 },
-    { id: 2, name: 'B', sortOrder: 1, createdAt: 0 },
+    { id: 1, name: 'A', emoji: null, sortOrder: 0, createdAt: 0 },
+    { id: 2, name: 'B', emoji: null, sortOrder: 1, createdAt: 0 },
   ];
   const items = [
     { id: 1, c: 2 },

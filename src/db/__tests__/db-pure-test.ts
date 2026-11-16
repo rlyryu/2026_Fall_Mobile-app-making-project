@@ -1,4 +1,4 @@
-import { parseDaysOfWeek, rowsToSettings, rowToHabit, type HabitRow } from '../mappers';
+import { type CategoryRow, parseDaysOfWeek, rowsToSettings, rowToCategory, rowToHabit, type HabitRow } from '../mappers';
 import { LATEST_VERSION, MIGRATIONS, migrateDbIfNeeded, type MigrationDb } from '../migrations';
 
 describe('migrations', () => {
@@ -39,6 +39,13 @@ describe('migrations', () => {
 });
 
 describe('mappers', () => {
+  it('maps a category row, dropping an emoji that is not in the allowed list', () => {
+    const row: CategoryRow = { id: 1, name: '건강', emoji: '🏃', sort_order: 0, created_at: 5 };
+    expect(rowToCategory(row)).toEqual({ id: 1, name: '건강', emoji: '🏃', sortOrder: 0, createdAt: 5 });
+    expect(rowToCategory({ ...row, emoji: null }).emoji).toBeNull();
+    expect(rowToCategory({ ...row, emoji: 'not an emoji' }).emoji).toBeNull();
+  });
+
   it('parses days_of_week defensively', () => {
     expect(parseDaysOfWeek('[5,1,3,1]')).toEqual([1, 3, 5]);
     expect(parseDaysOfWeek('[0,8,"2",2]')).toEqual([2]);

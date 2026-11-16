@@ -28,11 +28,11 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
 
 | Path | Contents |
 |---|---|
-| `src/app/` | Routes only. `(tabs)/` holds Home (`index`, the main screen), Report (monthly/weekly toggle), Habits and Settings. Also `habit/new`, `habit/[id]/edit`, `categories`, `archive` |
+| `src/app/` | Routes only. `(tabs)/` holds Home (`index`, the main screen), Report (monthly/weekly toggle), Habits and Settings. Also `habit/new`, `habit/[id]` (detail), `habit/[id]/edit`, `categories`, `archive` |
 | `src/lib/` | Pure domain logic with no React or DB, plus `__tests__/`. Most logic belongs here |
 | `src/db/` | SQLite schema/migrations, row mappers, query functions (one file per table) |
 | `src/hooks/` | `useDbQuery`, `useSettings` (context), `useLogicalToday`, data hooks, write hooks |
-| `src/components/` | `common/` (incl. `DayStateMark`, the one visual for a `DayState`), `today/` (Home), `report/`, `habits/`, `habit-form/`, `settings/` |
+| `src/components/` | `common/` (incl. `DayStateMark`, the one visual for a `DayState`), `today/` (Home), `report/`, `habit-detail/` (display-only: data comes in as props), `habits/`, `habit-form/`, `settings/` |
 | `src/i18n/` | i18next setup and `locales/ko.ts` and `en.ts` |
 | `src/constants/theme.ts` | Design tokens (spacing, radius, line width, sizes) |
 | `src/constants/tabs.ts` | Bottom tab list. To add a tab, add one entry here plus a route file |
@@ -90,6 +90,11 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
   - Deleting a category sets its habits to NULL (uncategorized). Deleting a habit cascades to its logs.
   - Don't use `withExclusiveTransactionAsync`: it opens a new connection where foreign keys are off.
 
+## Routing note
+
+Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/5')` fails tsc. Use
+`router.push({ pathname: '/habit/[id]', params: { id: String(id) } })`.
+
 ## UI rules
 
 - **Design is not final.** Don't hard-code spacing, radius, line widths or sizes; add a token to
@@ -107,11 +112,17 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
 
 ## Status
 
-- **Done:** M1–M4, and patch steps A (Sunday-first weeks, `week.ts`), B (`stats.ts`) and C (Report tab:
-  monthly/weekly views; Today renamed to Home).
+- **Done:** M1–M4, patch steps A (Sunday-first weeks, `week.ts`), B (`stats.ts`), C (Report tab:
+  monthly/weekly views; Today renamed to Home), the v4 minimal visual design, and E (habit detail at
+  `habit/[id]`, opened from the Habits list; edit is the header pencil).
 - **Pending:**
-  - Patch D: `step_value` migration and "increment" field. Keep it in its own commit.
-  - Patch E: habit detail screen at `habit/[id]`. The Habits list currently opens `habit/[id]/edit`.
+  - Patch D: `step_value` migration and "increment" field. Keep it in its own commit. Its migration comes
+    after the auto-rule one (v3).
+  - Auto check "no phone right after waking up" (Health Connect sleep + Android usage events). Phase 1 done:
+    `src/lib/auto-rule.ts` (rule JSON) and `src/lib/wake-screen.ts` (wake time, screen time, evaluation).
+    Phase 2 (provider interface with an Expo Go stub, `auto_rule` migration v3, form UI, evaluate on
+    launch/foreground) is next. Phase 3 (native deps, dev build) needs the user's approval first.
+    Sleep and screen data never leave the device: no network calls, no logging.
 
 Update this section when that changes.
 

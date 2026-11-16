@@ -27,7 +27,13 @@ export function WeekdayRow({ weekStart }: { weekStart: WeekStart }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', paddingVertical: Spacing.xs, borderBottomWidth: Border.width },
-  nameSpacer: { width: Size.monthNameColumn },
-  weekday: { flex: 1, textAlign: 'center' },
+  row: {
+    flexDirection: 'row',
+    gap: Size.monthCellGap,
+    paddingRight: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderBottomWidth: Border.width,
+  },
+  nameSpacer: { flex: 1, minWidth: Size.monthNameColumn, paddingLeft: Spacing.md },
+  weekday: { width: Size.monthCell, textAlign: 'center' },
 });

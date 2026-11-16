@@ -20,7 +20,6 @@ import { orderedWeekdays } from '@/lib/week';
 
 import { CategoryField } from './category-field';
 import { ChoiceChips } from './choice-chips';
-import { ColorField } from './color-field';
 import { FormSection } from '@/components/common/form-section';
 import { StartDateField } from './start-date-field';
 
@@ -203,10 +202,6 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
 
         <FormSection label={t('habitForm.category')}>
           <CategoryField value={draft.categoryId} onChange={(id) => set('categoryId', id)} />
-        </FormSection>
-
-        <FormSection label={t('habitForm.color')} error={errorText(errors.color)}>
-          <ColorField value={draft.color} onChange={(c) => set('color', c)} />
         </FormSection>
 
         <FormSection label={t('habitForm.startDate')} error={errorText(errors.startDate)}>

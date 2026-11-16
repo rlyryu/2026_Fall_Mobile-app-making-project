@@ -9,7 +9,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { HabitListRow } from '@/components/habits/habit-list-row';
 import { Spacing } from '@/constants/theme';
 import { deleteHabit, restoreHabit } from '@/db/habits';
-import { useHabits } from '@/hooks/use-habits';
+import { useCategories, useHabits } from '@/hooks/use-habits';
 import { useSettings } from '@/hooks/use-settings';
 import { parseISODate } from '@/lib/date';
 import type { Habit } from '@/lib/types';
@@ -20,6 +20,7 @@ export default function ArchiveScreen() {
   const db = useSQLiteContext();
   const { dateLocale } = useSettings();
   const habits = useHabits({ archived: true });
+  const categories = useCategories();
 
   const run = async (task: () => Promise<unknown>) => {
     try {
@@ -55,6 +56,7 @@ export default function ArchiveScreen() {
           renderItem={({ item }) => (
             <HabitListRow
               habit={item}
+              emoji={categories?.find((c) => c.id === item.categoryId)?.emoji}
               note={
                 item.archivedAt
                   ? t('archive.archivedOn', {

@@ -19,6 +19,15 @@ export async function listLogsInRange(
   return rows.map(rowToHabitLog);
 }
 
+/** Every log of one habit (for streaks and history on the detail screen). */
+export async function listLogsForHabit(db: SQLiteDatabase, habitId: number): Promise<HabitLog[]> {
+  const rows = await db.getAllAsync<HabitLogRow>(
+    'SELECT * FROM habit_logs WHERE habit_id = ? ORDER BY date',
+    habitId,
+  );
+  return rows.map(rowToHabitLog);
+}
+
 /** Inserts or replaces the manual record for (habit, date). */
 export async function setLogValue(
   db: SQLiteDatabase,

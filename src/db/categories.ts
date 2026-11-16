@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { normalizeCategoryEmoji } from '@/lib/category-emoji';
 import type { Category } from '@/lib/types';
 
 import { notifyDbChanged } from './events';
@@ -12,19 +13,34 @@ export async function listCategories(db: SQLiteDatabase): Promise<Category[]> {
   return rows.map(rowToCategory);
 }
 
-export async function createCategory(db: SQLiteDatabase, name: string): Promise<number> {
+export async function createCategory(
+  db: SQLiteDatabase,
+  name: string,
+  emoji: string | null = null,
+): Promise<number> {
   const result = await db.runAsync(
-    `INSERT INTO categories (name, sort_order, created_at)
-     VALUES (?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories), ?)`,
+    `INSERT INTO categories (name, emoji, sort_order, created_at)
+     VALUES (?, ?, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM categories), ?)`,
     name.trim(),
+    normalizeCategoryEmoji(emoji),
     Date.now(),
   );
   notifyDbChanged();
   return result.lastInsertRowId;
 }
 
-export async function renameCategory(db: SQLiteDatabase, id: number, name: string): Promise<void> {
-  await db.runAsync('UPDATE categories SET name = ? WHERE id = ?', name.trim(), id);
+export async function updateCategory(
+  db: SQLiteDatabase,
+  id: number,
+  name: string,
+  emoji: string | null,
+): Promise<void> {
+  await db.runAsync(
+    'UPDATE categories SET name = ?, emoji = ? WHERE id = ?',
+    name.trim(),
+    normalizeCategoryEmoji(emoji),
+    id,
+  );
   notifyDbChanged();
 }
 

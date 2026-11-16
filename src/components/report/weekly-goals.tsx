@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Radius, Size, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import type { WeeklyGoal } from '@/lib/calendar';
 import type { Habit } from '@/lib/types';
 
@@ -39,7 +39,6 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
               result: resultText,
             })}>
             <View style={styles.goalText}>
-              <View style={[styles.dot, { backgroundColor: habit.color }]} />
               <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>
                 {habit.name}
               </Text>
@@ -50,7 +49,7 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
                 {resultText}
               </Text>
             </View>
-            <ProgressBar ratio={ratio} color={habit.color} />
+            <ProgressBar ratio={ratio} color={theme.colors.onSurface} />
           </View>
         );
       })}
@@ -62,7 +61,6 @@ const styles = StyleSheet.create({
   section: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, gap: Spacing.md },
   goal: { gap: Spacing.xs },
   goalText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
-  dot: { width: Size.habitDot, height: Size.habitDot, borderRadius: Radius.pill },
   name: { flex: 1 },
   bold: { fontWeight: '700' },
 });

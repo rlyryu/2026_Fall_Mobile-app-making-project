@@ -25,7 +25,8 @@ export type LogSource = 'manual' | 'auto';
 export interface Category {
   id: number;
   name: string;
-  sortOrder: number;
+  /** One of `CATEGORY_EMOJIS`, or null for none. */
+  emoji: string | null;  sortOrder: number;
   createdAt: number;
 }
 

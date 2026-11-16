@@ -6,13 +6,13 @@ import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-nati
 import { FAB, IconButton, Text, useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
-import { TextPromptDialog } from '@/components/common/text-prompt-dialog';
+import { CategoryDialog } from '@/components/common/category-dialog';
 import { Border, Size, Spacing } from '@/constants/theme';
-import { createCategory, deleteCategory, renameCategory } from '@/db/categories';
+import { createCategory, deleteCategory, updateCategory } from '@/db/categories';
 import { useCategories } from '@/hooks/use-habits';
 import type { Category } from '@/lib/types';
 
-type Editing = { mode: 'add' } | { mode: 'rename'; category: Category };
+type Editing = { mode: 'add' } | { mode: 'edit'; category: Category };
 
 export default function CategoriesScreen() {
   const { t } = useTranslation();
@@ -55,12 +55,12 @@ export default function CategoriesScreen() {
           renderItem={({ item }) => (
             <View style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
               <Text variant="bodyLarge" style={styles.name} numberOfLines={1}>
-                {item.name}
+                {item.emoji ? `${item.emoji}  ${item.name}` : item.name}
               </Text>
               <IconButton
                 icon="pencil-outline"
                 accessibilityLabel={`${t('common.rename')} ${item.name}`}
-                onPress={() => setEditing({ mode: 'rename', category: item })}
+                onPress={() => setEditing({ mode: 'edit', category: item })}
               />
               <IconButton
                 icon="delete-outline"
@@ -80,21 +80,20 @@ export default function CategoriesScreen() {
       />
 
       {editing ? (
-        <TextPromptDialog
-          key={editing.mode === 'rename' ? `r${editing.category.id}` : 'add'}
+        <CategoryDialog
+          key={editing.mode === 'edit' ? `e${editing.category.id}` : 'add'}
           title={editing.mode === 'add' ? t('categories.add') : t('categories.renameTitle')}
-          label={t('categories.nameLabel')}
-          initialValue={editing.mode === 'rename' ? editing.category.name : ''}
+          initialName={editing.mode === 'edit' ? editing.category.name : ''}
+          initialEmoji={editing.mode === 'edit' ? editing.category.emoji : undefined}
           confirmLabel={editing.mode === 'add' ? t('common.add') : t('common.save')}
-          emptyError={t('categories.nameRequired')}
           onDismiss={() => setEditing(null)}
-          onConfirm={(name) => {
+          onConfirm={(name, emoji) => {
             const current = editing;
             setEditing(null);
             void run(() =>
               current.mode === 'add'
-                ? createCategory(db, name)
-                : renameCategory(db, current.category.id, name),
+                ? createCategory(db, name, emoji)
+                : updateCategory(db, current.category.id, name, emoji),
             );
           }}
         />

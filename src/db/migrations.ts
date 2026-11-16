@@ -65,6 +65,13 @@ CREATE TABLE settings (
 );
 `,
   },
+  {
+    // v5 design: categories carry an emoji (nullable), habits keep an unused `color` column.
+    version: 2,
+    sql: `
+ALTER TABLE categories ADD COLUMN emoji TEXT;
+`,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

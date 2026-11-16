@@ -75,7 +75,7 @@ describe('buildTodaySections', () => {
     createdAt: 0,
     ...over,
   });
-  const cat = (id: number, name: string): Category => ({ id, name, sortOrder: id, createdAt: 0 });
+  const cat = (id: number, name: string): Category => ({ id, name, emoji: null, sortOrder: id, createdAt: 0 });
 
   it('groups by category in category order, uncategorized last, omitting empty groups', () => {
     const sections = buildTodaySections(

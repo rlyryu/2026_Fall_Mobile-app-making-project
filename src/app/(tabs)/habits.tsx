@@ -1,12 +1,13 @@
 import { router, useNavigation } from 'expo-router';
-import { useLayoutEffect, useMemo } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, SectionList, StyleSheet, View } from 'react-native';
-import { FAB, IconButton, Text, useTheme } from 'react-native-paper';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { IconButton, useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { type CategoryTab, CategoryTabs } from '@/components/habits/category-tabs';
 import { HabitListRow } from '@/components/habits/habit-list-row';
-import { Size, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useCategories, useHabits } from '@/hooks/use-habits';
 import { groupByCategory } from '@/lib/grouping';
 
@@ -16,6 +17,7 @@ export default function HabitsScreen() {
   const navigation = useNavigation();
   const habits = useHabits({ archived: false });
   const categories = useCategories();
+  const [selectedId, setSelectedId] = useState<number | null>(null); // null = All
 
   useLayoutEffect(() => {
     navigation.setOptions({
@@ -31,47 +33,59 @@ export default function HabitsScreen() {
             accessibilityLabel={t('habits.archive')}
             onPress={() => router.push('/archive')}
           />
+          <IconButton icon="plus" accessibilityLabel={t('habits.add')} onPress={() => router.push('/habit/new')} />
         </View>
       ),
     });
   }, [navigation, t]);
 
-  const sections = useMemo(
+  const groups = useMemo(
     () => (habits && categories ? groupByCategory(habits, categories, (h) => h.categoryId) : undefined),
     [habits, categories],
+  );
+  const emojiById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c.emoji])), [categories]);
+
+  // Tabs: "All" + only the categories that currently have habits.
+  const tabs = useMemo<CategoryTab[]>(
+    () => [
+      { id: null, label: t('habits.tabAll') },
+      ...(groups ?? []).flatMap((g) => (g.categoryId === null ? [] : [{ id: g.categoryId, label: g.title ?? '' }])),
+    ],
+    [groups, t],
+  );
+  // A category tab that no longer exists (deleted / emptied) falls back to "All".
+  const activeId = tabs.some((tab) => tab.id === selectedId) ? selectedId : null;
+  const rows = useMemo(
+    () => (groups ?? []).filter((g) => activeId === null || g.categoryId === activeId).flatMap((g) => g.data),
+    [groups, activeId],
   );
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
-      {sections === undefined ? (
+      {groups === undefined ? (
         <View style={styles.center}>
           <ActivityIndicator accessibilityLabel={t('common.loading')} />
         </View>
       ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={(h) => String(h.id)}
-          contentContainerStyle={sections.length === 0 ? styles.emptyContent : styles.listContent}
-          stickySectionHeadersEnabled={false}
-          renderSectionHeader={({ section }) => (
-            <Text variant="labelLarge" style={[styles.sectionHeader, { color: theme.colors.onSurfaceVariant }]}>
-              {section.title ?? t('habits.uncategorized')}
-            </Text>
-          )}
-          renderItem={({ item }) => (
-            <HabitListRow habit={item} onPress={() => router.push(`/habit/${item.id}/edit`)} />
-          )}
-          ListEmptyComponent={
-            <EmptyState title={t('habits.empty')} hint={t('habits.emptyHint')} icon="format-list-bulleted" />
-          }
-        />
+        <>
+          {tabs.length > 1 ? <CategoryTabs tabs={tabs} selectedId={activeId} onSelect={setSelectedId} /> : null}
+          <FlatList
+            data={rows}
+            keyExtractor={(h) => String(h.id)}
+            contentContainerStyle={rows.length === 0 ? styles.emptyContent : styles.listContent}
+            renderItem={({ item }) => (
+              <HabitListRow
+                habit={item}
+                emoji={item.categoryId === null ? null : emojiById.get(item.categoryId)}
+                onPress={() => router.push({ pathname: '/habit/[id]', params: { id: String(item.id) } })}
+              />
+            )}
+            ListEmptyComponent={
+              <EmptyState title={t('habits.empty')} hint={t('habits.emptyHint')} icon="format-list-bulleted" />
+            }
+          />
+        </>
       )}
-      <FAB
-        icon="plus"
-        accessibilityLabel={t('habits.add')}
-        onPress={() => router.push('/habit/new')}
-        style={styles.fab}
-      />
     </View>
   );
 }
@@ -79,9 +93,7 @@ export default function HabitsScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  listContent: { paddingBottom: Size.fabClearance },
+  listContent: { paddingBottom: Spacing.lg },
   emptyContent: { flexGrow: 1 },
-  sectionHeader: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.xs },
   headerActions: { flexDirection: 'row' },
-  fab: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
 });

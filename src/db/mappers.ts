@@ -1,4 +1,5 @@
 /** Row <-> domain conversion. Pure (no expo-sqlite import) so it can be unit tested. */
+import { normalizeCategoryEmoji } from '@/lib/category-emoji';
 import type {
   AppSettings,
   Category,
@@ -13,7 +14,7 @@ import { DEFAULT_SETTINGS } from '@/lib/types';
 export interface CategoryRow {
   id: number;
   name: string;
-  sort_order: number;
+  emoji: string | null;  sort_order: number;
   created_at: number;
 }
 
@@ -46,7 +47,13 @@ export interface HabitLogRow {
 }
 
 export function rowToCategory(r: CategoryRow): Category {
-  return { id: r.id, name: r.name, sortOrder: r.sort_order, createdAt: r.created_at };
+  return {
+    id: r.id,
+    name: r.name,
+    emoji: normalizeCategoryEmoji(r.emoji),
+    sortOrder: r.sort_order,
+    createdAt: r.created_at,
+  };
 }
 
 /** Parses the `days_of_week` JSON column; ignores anything that isn't an ISO weekday. */

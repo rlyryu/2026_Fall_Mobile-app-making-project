@@ -30,6 +30,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
 
   const label = (date: ISODate) => format(parseISODate(date), t('dateFormat.short'), { locale: dateLocale });
   const todayTone = (date: ISODate) => (date === today ? { backgroundColor: theme.colors.surfaceVariant } : null);
+  // The marks carry the "today" tint themselves; only the date header and the bar cell need it here.
 
   return (
     <View style={[styles.block, { borderBottomColor: theme.colors.outlineVariant }]}>
@@ -62,8 +63,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
       {habits.map((h) => (
         <View key={h.id} style={styles.row}>
           <View style={styles.nameCell}>
-            <View style={[styles.dot, { backgroundColor: h.color }]} />
-            <Text variant="bodySmall" numberOfLines={1} style={styles.name}>
+            <Text variant="bodySmall" numberOfLines={1}>
               {h.name}
             </Text>
           </View>
@@ -79,8 +79,8 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
                   name: h.name,
                   state: t(`dayState.${state}`),
                 })}
-                style={[styles.cell, todayTone(d.date)]}>
-                <DayStateMark state={state} color={h.color} />
+                style={styles.cell}>
+                <DayStateMark state={state} />
               </View>
             );
           })}
@@ -124,20 +124,22 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
 
 const styles = StyleSheet.create({
   block: { paddingVertical: Spacing.sm, borderBottomWidth: Border.width },
-  row: { flexDirection: 'row', alignItems: 'center' },
+  // Square cells sit close together (gap); the habit-name column takes the remaining width.
+  row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap, paddingRight: Spacing.md },
   nameCell: {
-    width: Size.monthNameColumn,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.xs,
+    flex: 1,
+    minWidth: Size.monthNameColumn,
     paddingLeft: Spacing.md,
     paddingRight: Spacing.xs,
   },
-  name: { flex: 1 },
-  dot: { width: Size.habitDot / 2, height: Size.habitDot / 2, borderRadius: Radius.pill },
-  cell: { flex: 1, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
+  cell: { width: Size.monthCell, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
   headerCell: { borderRadius: Radius.sm },
-  barCell: { flex: 1, height: Size.dayBarHeight + Spacing.xs, alignItems: 'center', justifyContent: 'flex-end' },
+  barCell: {
+    width: Size.monthCell,
+    height: Size.dayBarHeight + Spacing.xs,
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
   barTrack: {
     width: Size.dayBarWidth * 2,
     height: Size.dayBarHeight,

@@ -21,6 +21,7 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
   const theme = useTheme();
   const { habit, state, week } = item;
   const done = state === 'done';
+  const ink = theme.colors.onSurface;
   const secondary = { color: theme.colors.onSurfaceVariant, opacity: Opacity.secondaryText };
 
   const weekLine = week ? (
@@ -29,6 +30,12 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
       {week.achieved ? ` · ${t('today.weekAchieved')}` : ''}
     </Text>
   ) : null;
+
+  const nameLine = (
+    <Text variant="bodyLarge" numberOfLines={2}>
+      {habit.name}
+    </Text>
+  );
 
   const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
 
@@ -41,11 +48,9 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
         accessibilityLabel={habit.name}
         style={rowStyle}>
         <View style={styles.content}>
-          <CheckMark checked={done} color={habit.color} />
+          <CheckMark checked={done} color={ink} />
           <View style={styles.body}>
-            <Text variant="bodyLarge" numberOfLines={2}>
-              {habit.name}
-            </Text>
+            {nameLine}
             {weekLine}
           </View>
         </View>
@@ -63,16 +68,14 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
       ? t('today.unrecorded')
       : '0';
   const goalText = `${atMost ? '≤' : '/'} ${formatNumber(habit.goalValue)}${unit}`;
-  const barColor = q.over ? theme.colors.error : habit.color;
+  const barColor = q.over ? theme.colors.error : ink;
 
   return (
     <View style={rowStyle}>
       <View style={styles.content}>
-        <View style={[styles.dot, { backgroundColor: habit.color }]} />
+        <CheckMark checked={done} color={ink} ratio={atMost ? undefined : q.ratio} />
         <View style={styles.body}>
-          <Text variant="bodyLarge" numberOfLines={2}>
-            {habit.name}
-          </Text>
+          {nameLine}
           {weekLine}
           <ProgressBar ratio={q.ratio} color={barColor} />
         </View>
@@ -125,7 +128,6 @@ const styles = StyleSheet.create({
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   body: { flex: 1, gap: Spacing.xs },
-  dot: { width: Size.habitDot, height: Size.habitDot, borderRadius: Radius.pill },
   stepper: { flexDirection: 'row', alignItems: 'center' },
   iconButton: { width: Size.touch, height: Size.touch, margin: 0 },
   value: { minWidth: Size.touch + Spacing.md, minHeight: Size.touch, justifyContent: 'center', borderRadius: Radius.md },
