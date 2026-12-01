@@ -38,7 +38,15 @@
       "expo-localization",
       "@react-native-community/datetimepicker",
       "expo-sharing",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "cameraPermission": "Used to take a photo of a completed habit.",
+          "photosPermission": "Used to attach a photo to a completed habit.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

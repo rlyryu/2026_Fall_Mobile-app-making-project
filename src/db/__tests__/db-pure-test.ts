@@ -91,7 +91,7 @@ describe('mappers', () => {
   });
 
   it('builds settings with defaults for missing/invalid values', () => {
-    const noColors = { accentColor: null, backgroundColor: null };
+    const noColors = { accentColor: null, backgroundColor: null, colorHistory: [] };
     expect(rowsToSettings([])).toEqual({ language: 'system', weekStart: 'sun', dayStartHour: 0, reminderHour: null, ...noColors });
     expect(
       rowsToSettings([
@@ -120,5 +120,10 @@ describe('mappers', () => {
     ]);
     expect(settings.accentColor).toBe('#1E4D8C');
     expect(settings.backgroundColor).toBeNull();
+  });
+
+  it('reads the color history, dropping invalid entries', () => {
+    const { colorHistory } = rowsToSettings([{ key: 'color_history', value: '#f0e79c,nope,#A2C8F1' }]);
+    expect(colorHistory).toEqual(['#F0E79C', '#A2C8F1']);
   });
 });

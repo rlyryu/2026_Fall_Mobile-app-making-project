@@ -17,10 +17,12 @@ interface Props {
   stateFor: (date: ISODate) => DayState;
   /** Spoken label for a cell, e.g. "11월 14일 물 마시기 완료". */
   labelFor: (date: ISODate, state: DayState) => string;
+  /** Photo view: image per date, shown on done days instead of the hatch. Omit for marks only. */
+  photoFor?: (date: ISODate) => string | undefined;
 }
 
 /** One habit, one month: 7 columns of square cells; the cell itself is the state mark. View-only. */
-export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor }: Props) {
+export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor, photoFor }: Props) {
   const theme = useTheme();
 
   return (
@@ -49,7 +51,7 @@ export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor }
                   : undefined;
             return (
               <View key={d.date} accessible accessibilityLabel={labelFor(d.date, state)} style={styles.cell}>
-                <DayStateMark state={state} size={Size.calendarCell}>
+                <DayStateMark state={state} size={Size.calendarCell} photoUri={photoFor?.(d.date)}>
                   <Text variant="labelMedium" style={[isToday && styles.bold, dim ? { color: dim } : null]}>
                     {Number(d.date.slice(8))}
                   </Text>

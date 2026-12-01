@@ -36,6 +36,9 @@ export const Size = {
   /** Minimum touch target. */
   touch: 48,
   checkMark: 24,
+  /** Home row: flame next to the streak number, and the photo (camera) button's icon. */
+  streakIcon: 16,
+  photoIcon: 22,
   /** Progress lines are thin on purpose. */
   progressBar: 2,
   tabIcon: 24,
@@ -71,8 +74,9 @@ export const Size = {
   hatchGap: 4,
   /** Habit detail: square calendar cell, bar-chart plot height and bar width. */
   calendarCell: 42,
-  /** Settings: the chosen-color square. Color picker: gradient panel, sliders, preset squares. */
+  /** Settings: the chosen-color square. Color picker: history / preview chips, panel, sliders. */
   colorSquare: 32,
+  colorChip: 24,
   colorPanel: 180,
   colorSlider: 24,
   chartHeight: 120,

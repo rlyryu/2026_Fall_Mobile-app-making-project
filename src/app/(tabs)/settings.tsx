@@ -15,6 +15,7 @@ import { Border, Opacity, Size, Spacing } from '@/constants/theme';
 import { setSetting } from '@/db/settings';
 import { useCsvExport } from '@/hooks/use-csv-export';
 import { useSettings } from '@/hooks/use-settings';
+import { addToColorHistory } from '@/lib/palette';
 import type { AppSettings, LanguageSetting, WeekStart } from '@/lib/types';
 import { requestNotificationPermission } from '@/notifications';
 
@@ -119,7 +120,11 @@ export default function SettingsScreen() {
       <ThemeColors
         background={settings.backgroundColor}
         accent={settings.accentColor}
-        onChange={(target, hex) => void save(target === 'background' ? 'backgroundColor' : 'accentColor', hex)}
+        history={settings.colorHistory}
+        onChange={(target, hex) => {
+          void save(target === 'background' ? 'backgroundColor' : 'accentColor', hex);
+          if (hex) void save('colorHistory', addToColorHistory(settings.colorHistory, hex));
+        }}
         onReset={() => {
           void save('backgroundColor', null);
           void save('accentColor', null);

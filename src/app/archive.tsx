@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { HabitListRow } from '@/components/habits/habit-list-row';
 import { Spacing } from '@/constants/theme';
 import { deleteHabit, restoreHabit } from '@/db/habits';
+import { sweepPhotos } from '@/photos/store';
 import { useCategories, useHabits } from '@/hooks/use-habits';
 import { useSettings } from '@/hooks/use-settings';
 import { parseISODate } from '@/lib/date';
@@ -36,8 +37,8 @@ export default function ArchiveScreen() {
       {
         text: t('archive.deletePermanently'),
         style: 'destructive',
-        // Logs are removed too (FK ON DELETE CASCADE).
-        onPress: () => void run(() => deleteHabit(db, h.id)),
+        // Logs and photo records are removed too (FK ON DELETE CASCADE); then the photo files.
+        onPress: () => void run(() => deleteHabit(db, h.id).then(() => sweepPhotos(db))),
       },
     ]);
 

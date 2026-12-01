@@ -5,13 +5,8 @@ import { Button, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { FormSection } from '@/components/common/form-section';
 import { Border, Size, Spacing } from '@/constants/theme';
-import { DARK_PALETTE, LIGHT_PALETTE } from '@/lib/palette';
 
 import { ColorPickerDialog } from './color-picker-dialog';
-
-/** With the defaults: butter yellow and powder blue, the reference colors in the design file. */
-const BACKGROUND_PRESETS = [LIGHT_PALETTE.paper, '#F0E79C', '#A2C8F1', DARK_PALETTE.paper];
-const ACCENT_PRESETS = [LIGHT_PALETTE.ink, DARK_PALETTE.ink];
 
 type Target = 'background' | 'accent';
 
@@ -19,13 +14,15 @@ interface Props {
   /** Stored choices; null = default. */
   background: string | null;
   accent: string | null;
+  /** Recently chosen colors, newest first. */
+  history: readonly string[];
   onChange: (target: Target, hex: string | null) => void;
   /** Both colors back to the default. */
   onReset: () => void;
 }
 
 /** Settings → Theme: "Background □   Accent □", each opening the color picker. */
-export function ThemeColors({ background, accent, onChange, onReset }: Props) {
+export function ThemeColors({ background, accent, history, onChange, onReset }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const [editing, setEditing] = useState<Target | null>(null);
@@ -64,7 +61,7 @@ export function ThemeColors({ background, accent, onChange, onReset }: Props) {
           title={t(editing === 'background' ? 'settings.backgroundColor' : 'settings.accentColor')}
           value={current[editing].toUpperCase()}
           against={current[editing === 'background' ? 'accent' : 'background']}
-          presets={editing === 'background' ? BACKGROUND_PRESETS : ACCENT_PRESETS}
+          history={history}
           onDismiss={() => setEditing(null)}
           onSelect={(hex) => {
             setEditing(null);

@@ -79,6 +79,20 @@ ALTER TABLE categories ADD COLUMN emoji TEXT;
 ALTER TABLE habits ADD COLUMN auto_rule TEXT;
 `,
   },
+  {
+    // Proof photos, apart from habit_logs so unchecking a day doesn't lose its photo.
+    // `file_name` is relative to the app's photo folder (see src/photos/store.ts).
+    version: 4,
+    sql: `
+CREATE TABLE habit_photos (
+  habit_id INTEGER NOT NULL REFERENCES habits(id) ON DELETE CASCADE,
+  date TEXT NOT NULL,
+  file_name TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (habit_id, date)
+);
+`,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

@@ -134,6 +134,11 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
   derived in `src/lib/palette.ts` and applied by `createAppTheme`. A custom background can be dark while the
   system is light, so never branch on `useColorScheme()` outside `_layout`.
 - **Date picking** uses our own `DatePickerDialog` (`components/common`), not the native picker.
+- **Proof photos** (`habit_photos`, migration v4; `src/photos/`, `src/lib/photo.ts`): one per habit and date,
+  stored as a 512px center square in the document folder and never uploaded. Added from the Home row's
+  camera button (adding one also checks an unchecked check habit; unchecking keeps the photo). The detail
+  calendar's gallery toggle shows photos on done days instead of the hatch. Files without a record are swept
+  on launch and after deleting a habit.
 - **Font:** the system font (Noto Sans KR on Android). A custom Korean font was tried and rolled back.
 - **No emoji-capable characters as icons** (arrows etc. render as color emoji on some phones); use icons.
 - **No chart libraries.** Draw bars and progress with plain `View`s.
@@ -154,7 +159,7 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
   `habit/[id]`, opened from the Habits list; edit is the header pencil).
 - **Pending:**
   - Patch D: `step_value` migration and "increment" field. Keep it in its own commit. Its migration comes
-    after the auto-rule one (v3).
+    after the proof-photo one (v4), so it is v5.
   - Daily reminder + auto-check notifications (expo-notifications) and CSV export (expo-sharing,
     expo-file-system): done.
   - Auto check "no phone right after waking up": done for the class version on simulated sources.

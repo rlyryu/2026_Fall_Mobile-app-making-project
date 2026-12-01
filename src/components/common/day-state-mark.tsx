@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
 import { Border, Radius, Size, Spacing } from '@/constants/theme';
@@ -18,6 +18,8 @@ interface Props {
    * states it sits on a small background-colored chip so it stays readable.
    */
   children?: ReactNode;
+  /** Proof photo drawn instead of the hatch on a done day (habit detail photo view). */
+  photoUri?: string;
 }
 
 /**
@@ -32,7 +34,7 @@ interface Props {
  * - future: nothing (or just the label)
  * Decorative only: put the accessibility label on the containing cell.
  */
-export function DayStateMark({ state, color, size = Size.dayStateMark, children }: Props) {
+export function DayStateMark({ state, color, size = Size.dayStateMark, children, photoUri }: Props) {
   const theme = useTheme();
   const ink = color ?? theme.colors.onSurface;
   const inner = size - Border.width * 2;
@@ -45,7 +47,11 @@ export function DayStateMark({ state, color, size = Size.dayStateMark, children 
       hatched = true;
       mark = (
         <View style={[square, styles.outline, { borderColor: ink }]}>
-          <Hatch width={inner} height={inner} color={ink} />
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={{ width: inner, height: inner }} />
+          ) : (
+            <Hatch width={inner} height={inner} color={ink} />
+          )}
         </View>
       );
       break;

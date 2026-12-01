@@ -44,6 +44,14 @@ const OUTLINE_MIX = 0.52;
 /** Below this, text on the background is hard to read. */
 export const MIN_READABLE_CONTRAST = 3;
 
+/** How many recently chosen colors the picker keeps. */
+export const COLOR_HISTORY_SIZE = 4;
+
+/** `color` becomes the newest entry; it never appears twice. */
+export function addToColorHistory(history: readonly string[], color: string): string[] {
+  return [color, ...history.filter((c) => c !== color)].slice(0, COLOR_HISTORY_SIZE);
+}
+
 type Rgb = [number, number, number];
 
 function toRgb(hex: string): Rgb {

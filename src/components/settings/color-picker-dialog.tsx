@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
-import ColorPicker, { HueSlider, Panel1, Swatches } from 'reanimated-color-picker';
+import ColorPicker, { type ColorPickerRef, HueSlider, Panel1 } from 'reanimated-color-picker';
 
 import { Border, Radius, Size, Spacing } from '@/constants/theme';
 import { normalizeHexColor } from '@/lib/colors';
-import { contrastRatio, MIN_READABLE_CONTRAST } from '@/lib/palette';
+import { COLOR_HISTORY_SIZE, contrastRatio, MIN_READABLE_CONTRAST } from '@/lib/palette';
 
 interface Props {
   title: string;
@@ -14,17 +14,18 @@ interface Props {
   value: string;
   /** The other color in use (background for the accent and vice versa), for the legibility hint. */
   against: string;
-  /** Ready-made colors under the gradient. */
-  presets: string[];
+  /** Recently chosen colors, newest first. */
+  history: readonly string[];
   onDismiss: () => void;
   /** `null` = go back to the default for this color. */
   onSelect: (hex: string | null) => void;
 }
 
-/** Gradient color picker: saturation/brightness panel, hue strip and presets. Mount only while open. */
-export function ColorPickerDialog({ title, value, against, presets, onDismiss, onSelect }: Props) {
+/** Gradient color picker: saturation/brightness panel, hue strip and history. Mount only while open. */
+export function ColorPickerDialog({ title, value, against, history, onDismiss, onSelect }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const picker = useRef<ColorPickerRef>(null);
   const [color, setColor] = useState(value);
   const hardToRead = contrastRatio(color, against) < MIN_READABLE_CONTRAST;
   const frame = { borderWidth: Border.width, borderColor: theme.colors.outline, borderRadius: Radius.sm };
@@ -35,6 +36,7 @@ export function ColorPickerDialog({ title, value, against, presets, onDismiss, o
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           <ColorPicker
+            ref={picker}
             // Initial color only: feeding the draft back would fight the drag.
             value={value}
             sliderThickness={Size.colorSlider}
@@ -43,10 +45,36 @@ export function ColorPickerDialog({ title, value, against, presets, onDismiss, o
             style={styles.content}>
             <Panel1 style={[styles.panel, { borderRadius: Radius.sm }]} />
             <HueSlider style={{ borderRadius: Radius.sm }} />
-            <Swatches colors={presets} style={styles.swatches} swatchStyle={[styles.square, frame]} />
           </ColorPicker>
 
-          <View style={styles.preview} accessible accessibilityLabel={t('settings.colorSelected', { color })}>
+          <View style={styles.history}>
+            <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+              {t('settings.colorHistory')}
+            </Text>
+            <View style={styles.row}>
+              {/* A fixed number of slots; unused ones stay dashed. */}
+              {Array.from({ length: COLOR_HISTORY_SIZE }, (_, i) => {
+                const past = history[i];
+                if (!past) return <View key={i} style={[styles.square, frame, styles.empty]} />;
+                return (
+                  <Pressable
+                    key={past}
+                    onPress={() => {
+                      picker.current?.setColor(past);
+                      setColor(past);
+                    }}
+                    hitSlop={Spacing.sm}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('settings.colorFromHistory', { color: past })}
+                    accessibilityState={{ selected: past === color }}
+                    style={[styles.square, frame, { backgroundColor: past }]}
+                  />
+                );
+              })}
+            </View>
+          </View>
+
+          <View style={styles.row} accessible accessibilityLabel={t('settings.colorSelected', { color })}>
             <View style={[styles.square, frame, { backgroundColor: color }]} />
             <Text variant="bodyMedium">{color}</Text>
           </View>
@@ -71,8 +99,9 @@ export function ColorPickerDialog({ title, value, against, presets, onDismiss, o
 const styles = StyleSheet.create({
   content: { gap: Spacing.md },
   panel: { height: Size.colorPanel },
-  swatches: { justifyContent: 'flex-start', gap: Spacing.sm },
-  square: { width: Size.colorSquare, height: Size.colorSquare, marginHorizontal: 0, marginBottom: 0 },
-  preview: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  history: { gap: Spacing.xs },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  square: { width: Size.colorChip, height: Size.colorChip },
+  empty: { borderStyle: 'dashed' },
   spacer: { flex: 1 },
 });

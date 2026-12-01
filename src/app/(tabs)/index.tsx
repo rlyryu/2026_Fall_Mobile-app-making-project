@@ -9,15 +9,18 @@ import { EmptyState } from '@/components/common/empty-state';
 import { ProgressBar } from '@/components/common/progress-bar';
 import { DateHeader } from '@/components/today/date-header';
 import { HabitRow } from '@/components/today/habit-row';
+import { PhotoDialog } from '@/components/today/photo-dialog';
 import { QuantityDialog } from '@/components/today/quantity-dialog';
 import { Border, Spacing } from '@/constants/theme';
 import { useHabitStats } from '@/hooks/use-habit-stats';
 import { useLogActions } from '@/hooks/use-log-actions';
 import { useLogicalToday } from '@/hooks/use-logical-today';
+import { usePhotos } from '@/hooks/use-photo-actions';
 import { useTodaySections } from '@/hooks/use-today-sections';
 import { addDays } from '@/lib/date';
 import { resolveSelectedDate, type TodayItem } from '@/lib/today';
 import type { ISODate } from '@/lib/types';
+import { photoUri } from '@/photos/store';
 
 /** Home (main screen): today's habits, with ‹ › to fix a past day's records. */
 export default function HomeScreen() {
@@ -47,6 +50,9 @@ export default function HomeScreen() {
   const doneCount = items?.filter((i) => i.state === 'done').length ?? 0;
   const actions = useLogActions(date);
   const [editing, setEditing] = useState<TodayItem | null>(null);
+  const { photos, attach, remove } = usePhotos(date);
+  // The habit whose photo dialog is open.
+  const [photoFor, setPhotoFor] = useState<TodayItem | null>(null);
 
   const goTo = (target: ISODate) => setSelected(target === today ? null : target);
 
@@ -77,7 +83,13 @@ export default function HomeScreen() {
               return (
                 <HabitRow
                   item={item}
-                  streak={current > 0 ? t(weekly ? 'today.streakWeeks' : 'today.streakDays', { count: current }) : undefined}
+                  streak={
+                    current > 0
+                      ? { count: current, label: t(weekly ? 'today.streakWeeks' : 'today.streakDays', { count: current }) }
+                      : undefined
+                  }
+                  hasPhoto={!!photos?.[item.habit.id]}
+                  onPhoto={() => setPhotoFor(item)}
                   onToggle={() => void actions.toggleCheck(item)}
                   onStep={(direction) => void actions.step(item, direction)}
                   onEditValue={() => setEditing(item)}
@@ -104,6 +116,25 @@ export default function HomeScreen() {
           ) : null}
         </>
       )}
+
+      {photoFor ? (
+        <PhotoDialog
+          habitName={photoFor.habit.name}
+          uri={photos?.[photoFor.habit.id] ? photoUri(photos[photoFor.habit.id]) : undefined}
+          willCheck={photoFor.habit.type === 'check' && photoFor.state !== 'done'}
+          onDismiss={() => setPhotoFor(null)}
+          onPick={(source) => {
+            const item = photoFor;
+            setPhotoFor(null);
+            void attach(item, source, photos?.[item.habit.id]);
+          }}
+          onRemove={() => {
+            const fileName = photos?.[photoFor.habit.id];
+            setPhotoFor(null);
+            if (fileName) void remove(photoFor.habit.id, fileName);
+          }}
+        />
+      ) : null}
 
       {editing ? (
         <QuantityDialog

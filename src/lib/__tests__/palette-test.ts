@@ -1,5 +1,16 @@
 import { relativeLuminance } from '../colors';
-import { buildPalette, contrastRatio, DARK_PALETTE, LIGHT_PALETTE, mixHex } from '../palette';
+import { addToColorHistory, buildPalette, contrastRatio, DARK_PALETTE, LIGHT_PALETTE, mixHex } from '../palette';
+
+describe('addToColorHistory', () => {
+  it('puts the newest color first and keeps four', () => {
+    const history = ['#000001', '#000002', '#000003', '#000004'];
+    expect(addToColorHistory(history, '#000005')).toEqual(['#000005', '#000001', '#000002', '#000003']);
+  });
+
+  it('moves a repeated color to the front instead of listing it twice', () => {
+    expect(addToColorHistory(['#000001', '#000002'], '#000002')).toEqual(['#000002', '#000001']);
+  });
+});
 
 describe('buildPalette', () => {
   it('uses the default palettes unchanged when nothing is chosen', () => {

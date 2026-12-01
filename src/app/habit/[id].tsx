@@ -29,6 +29,7 @@ import {
 } from '@/lib/stats';
 import type { ISODate } from '@/lib/types';
 import { orderedWeekdays } from '@/lib/week';
+import { photoUri } from '@/photos/store';
 
 /**
  * Habit detail. The habit-detail components are display-only: every figure is computed here
@@ -50,6 +51,8 @@ export default function HabitDetailScreen() {
   const [period, setPeriod] = useState<HistoryPeriod>('month');
   // Streak list order. Longest first by default; the toggle shows the order it will switch to.
   const [longestFirst, setLongestFirst] = useState(true);
+  // Calendar: the plain marks, or the proof photos on done days.
+  const [showPhotos, setShowPhotos] = useState(false);
 
   const fmt = (date: ISODate, key: 'dateFormat.short' | 'dateFormat.month' | 'dateFormat.monthShort' | 'dateFormat.monthYearShort') =>
     format(parseISODate(date), t(key), { locale: dateLocale });
@@ -100,7 +103,7 @@ export default function HabitDetailScreen() {
     );
   }
 
-  const { habit, category, values } = data;
+  const { habit, category, values, photos } = data;
   const weekly = habit.recurrenceType === 'weekly_count';
   const { monthRate, streaks, runs, history } = stats;
   const pctText = (pct: number | null) => (pct === null ? t('report.rateNone') : `${pct}%`);
@@ -151,8 +154,11 @@ export default function HabitDetailScreen() {
 
   // Same call as WeekBlock in the monthly report.
   const stateFor = (date: ISODate) => getDayState(habit, date, values, today, weekStart);
-  const labelFor = (date: ISODate, state: DayState) =>
-    t('report.cell', { date: fmt(date, 'dateFormat.short'), name: habit.name, state: t(`dayState.${state}`) });
+  const labelFor = (date: ISODate, state: DayState) => {
+    const label = t('report.cell', { date: fmt(date, 'dateFormat.short'), name: habit.name, state: t(`dayState.${state}`) });
+    return showPhotos && state === 'done' && photos[date] ? `${label}, ${t('photo.title')}` : label;
+  };
+  const photoFor = (date: ISODate) => (photos[date] ? photoUri(photos[date]) : undefined);
 
   return (
     <ScrollView
@@ -201,6 +207,17 @@ export default function HabitDetailScreen() {
           right={
             <View style={styles.monthNav}>
               <IconButton
+                icon={showPhotos ? 'image' : 'image-outline'}
+                size={Size.tabIcon * 0.75}
+                style={styles.navButton}
+                // Selected = inverted square, like the app's segmented controls.
+                containerColor={showPhotos ? theme.colors.onSurface : undefined}
+                iconColor={showPhotos ? theme.colors.background : undefined}
+                onPress={() => setShowPhotos((v) => !v)}
+                accessibilityState={{ selected: showPhotos }}
+                accessibilityLabel={t(showPhotos ? 'habitDetail.hidePhotos' : 'habitDetail.showPhotos')}
+              />
+              <IconButton
                 icon="chevron-left"
                 size={Size.tabIcon * 0.75}
                 style={styles.navButton}
@@ -224,6 +241,7 @@ export default function HabitDetailScreen() {
           today={today}
           stateFor={stateFor}
           labelFor={labelFor}
+          photoFor={showPhotos ? photoFor : undefined}
         />
       </View>
 

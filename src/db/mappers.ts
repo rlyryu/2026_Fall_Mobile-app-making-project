@@ -2,6 +2,7 @@
 import { parseAutoRule } from '@/lib/auto-rule';
 import { normalizeCategoryEmoji } from '@/lib/category-emoji';
 import { normalizeHexColor } from '@/lib/colors';
+import { COLOR_HISTORY_SIZE } from '@/lib/palette';
 import type {
   AppSettings,
   Category,
@@ -149,6 +150,12 @@ export function rowsToSettings(rows: readonly { key: string; value: string }[]):
     // Stored as "#RRGGBB", or "null" for the default. Anything else = default.
     accentColor: normalizeHexColor(map.get('accent_color') ?? ''),
     backgroundColor: normalizeHexColor(map.get('background_color') ?? ''),
+    // Stored comma separated, newest first.
+    colorHistory: (map.get('color_history') ?? '')
+      .split(',')
+      .map(normalizeHexColor)
+      .filter((c) => c !== null)
+      .slice(0, COLOR_HISTORY_SIZE),
   };
 }
 
@@ -159,4 +166,5 @@ export const SETTING_KEYS = {
   reminderHour: 'reminder_hour',
   accentColor: 'accent_color',
   backgroundColor: 'background_color',
+  colorHistory: 'color_history',
 } as const satisfies Record<keyof AppSettings, string>;

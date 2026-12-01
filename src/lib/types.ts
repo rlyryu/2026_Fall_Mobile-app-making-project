@@ -94,6 +94,8 @@ export interface AppSettings {
   accentColor: string | null;
   /** `#RRGGBB`; null = the default background, following the system's light / dark setting. */
   backgroundColor: string | null;
+  /** Colors recently chosen in the picker, newest first. */
+  colorHistory: string[];
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -103,4 +105,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   reminderHour: null,
   accentColor: null,
   backgroundColor: null,
+  colorHistory: [],
 };
