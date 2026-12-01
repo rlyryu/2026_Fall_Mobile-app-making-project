@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
-import { FAB, IconButton, Text, useTheme } from 'react-native-paper';
+import { Button, IconButton, Text, useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
 import { CategoryDialog } from '@/components/common/category-dialog';
@@ -72,12 +72,11 @@ export default function CategoriesScreen() {
           ListEmptyComponent={<EmptyState title={t('categories.empty')} icon="shape-outline" />}
         />
       )}
-      <FAB
-        icon="plus"
-        accessibilityLabel={t('categories.add')}
-        onPress={() => setEditing({ mode: 'add' })}
-        style={styles.fab}
-      />
+      <View style={styles.footer}>
+        <Button mode="contained" onPress={() => setEditing({ mode: 'add' })}>
+          {t('categories.add')}
+        </Button>
+      </View>
 
       {editing ? (
         <CategoryDialog
@@ -105,7 +104,7 @@ export default function CategoriesScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  listContent: { paddingBottom: Size.fabClearance },
+  listContent: { paddingBottom: Spacing.md },
   emptyContent: { flexGrow: 1 },
   row: {
     flexDirection: 'row',
@@ -116,5 +115,5 @@ const styles = StyleSheet.create({
     borderBottomWidth: Border.width,
   },
   name: { flex: 1 },
-  fab: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
+  footer: { padding: Spacing.md },
 });

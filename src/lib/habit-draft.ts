@@ -20,6 +20,7 @@ export function emptyDraft(startDate: ISODate, categoryId: number | null = null)
     categoryId,
     color: DEFAULT_HABIT_COLOR,
     startDate,
+    autoRule: null,
   };
 }
 
@@ -38,5 +39,6 @@ export function habitToDraft(habit: Habit): HabitDraft {
     categoryId: habit.categoryId,
     color: habit.color,
     startDate: habit.startDate,
+    autoRule: habit.autoRule,
   };
 }

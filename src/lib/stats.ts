@@ -209,12 +209,12 @@ export interface Streaks {
  * `current` is the run that is still alive as of today (0 if the latest resolved day/week failed).
  * `top3` is sorted by length, then by recency.
  */
-export function getStreaks(
+function computeStreaks(
   habit: HabitRule,
   values: ValuesByDate,
   today: ISODate,
   weekStart: WeekStart,
-): Streaks {
+): { current: number; sorted: StreakRun[] } {
   const last =
     habit.archivedAt !== null && compareISODate(addDays(habit.archivedAt, -1), today) < 0
       ? addDays(habit.archivedAt, -1)
@@ -251,7 +251,27 @@ export function getStreaks(
   const sorted = [...runs].sort(
     (a, b) => b.length - a.length || compareISODate(b.end, a.end),
   );
+  return { current, sorted };
+}
+
+export function getStreaks(
+  habit: HabitRule,
+  values: ValuesByDate,
+  today: ISODate,
+  weekStart: WeekStart,
+): Streaks {
+  const { current, sorted } = computeStreaks(habit, values, today, weekStart);
   return { current, best: sorted[0]?.length ?? 0, top3: sorted.slice(0, 3) };
+}
+
+/** Every streak run of the habit, longest first (ties: most recent first). Same rules as `getStreaks`. */
+export function getStreakRuns(
+  habit: HabitRule,
+  values: ValuesByDate,
+  today: ISODate,
+  weekStart: WeekStart,
+): StreakRun[] {
+  return computeStreaks(habit, values, today, weekStart).sorted;
 }
 
 // ---------------------------------------------------------------------------
@@ -285,6 +305,47 @@ export function getMonthHistory(
       inProgress: month === currentMonth,
       ...getRate(habit, values, start, end, today, weekStart),
     };
+  });
+}
+
+export type HistoryPeriod = 'week' | 'month' | 'year';
+
+export interface PeriodStat extends Rate {
+  /** First day of the period (unique per bar). */
+  start: ISODate;
+  end: ISODate;
+  /** True for the period containing `today` (still accumulating). */
+  inProgress: boolean;
+}
+
+/**
+ * Achievement per week / month / year for the `n` periods ending at the one that contains
+ * `today`, oldest first. Same rules as `getRate` (weekly_count: unit = weeks).
+ */
+export function getPeriodHistory(
+  habit: HabitRule,
+  values: ValuesByDate,
+  period: HistoryPeriod,
+  today: ISODate,
+  weekStart: WeekStart,
+  n = 6,
+): PeriodStat[] {
+  return Array.from({ length: n }, (_, i) => {
+    const back = n - 1 - i;
+    let start: ISODate;
+    let end: ISODate;
+    if (period === 'week') {
+      start = addDays(getWeekStart(today, weekStart), -7 * back);
+      end = addDays(start, 6);
+    } else if (period === 'month') {
+      ({ start, end } = getMonthRange(addMonths(getMonthOf(today), -back)));
+    } else {
+      const year = Number(today.slice(0, 4)) - back;
+      start = `${year}-01-01`;
+      end = `${year}-12-31`;
+    }
+    const inProgress = compareISODate(start, today) <= 0 && compareISODate(today, end) <= 0;
+    return { start, end, inProgress, ...getRate(habit, values, start, end, today, weekStart) };
   });
 }
 

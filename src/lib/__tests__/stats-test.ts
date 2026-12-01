@@ -5,7 +5,9 @@ import {
   getDayAggregate,
   getDayState,
   getMonthHistory,
+  getPeriodHistory,
   getRate,
+  getStreakRuns,
   getStreaks,
   getWeekResult,
   groupLogsByHabit,
@@ -400,6 +402,37 @@ describe('getMonthHistory', () => {
     expect(h[0]).toMatchObject({ month: '2026-10', done: 3, scheduled: 4 });
     // Nov: week 11-01 achieved; 11-08 still in progress -> excluded
     expect(h[1]).toMatchObject({ month: '2026-11', done: 1, scheduled: 1, inProgress: true });
+  });
+});
+
+describe('getStreakRuns / getPeriodHistory', () => {
+  it('getStreakRuns lists every run, longest first (ties: most recent first)', () => {
+    const v = done('2026-11-01', '2026-11-02', '2026-11-04', '2026-11-05', '2026-11-07', '2026-11-09', '2026-11-10');
+    expect(getStreakRuns(daily(), v, TODAY, 'sun').map((r) => [r.start, r.length])).toEqual([
+      ['2026-11-09', 2],
+      ['2026-11-04', 2],
+      ['2026-11-01', 2],
+      ['2026-11-07', 1],
+    ]);
+  });
+
+  it('getPeriodHistory: week / month / year buckets end at the period containing today', () => {
+    const v = done('2026-11-10', '2026-11-11');
+    const weeks = getPeriodHistory(daily(), v, 'week', TODAY, 'sun', 2);
+    expect(weeks.map((w) => [w.start, w.end, w.inProgress])).toEqual([
+      ['2026-11-01', '2026-11-07', false],
+      ['2026-11-08', '2026-11-14', true],
+    ]);
+    expect(weeks[1]).toMatchObject({ done: 2 });
+
+    const months = getPeriodHistory(daily(), v, 'month', TODAY, 'sun', 2);
+    expect(months.map((m) => m.start)).toEqual(['2026-10-01', '2026-11-01']);
+
+    const years = getPeriodHistory(daily(), v, 'year', TODAY, 'sun', 2);
+    expect(years.map((y) => [y.start, y.end, y.inProgress])).toEqual([
+      ['2025-01-01', '2025-12-31', false],
+      ['2026-01-01', '2026-12-31', true],
+    ]);
   });
 });
 

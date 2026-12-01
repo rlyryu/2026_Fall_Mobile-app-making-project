@@ -4,7 +4,7 @@ import { IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper'
 
 import { CheckMark } from '@/components/common/check-mark';
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Border, Opacity, Radius, Size, Spacing } from '@/constants/theme';
+import { Border, Opacity, Radius, Size, Spacing, Weight } from '@/constants/theme';
 import { describeQuantity } from '@/lib/quantity';
 import type { TodayItem } from '@/lib/today';
 import { formatNumber } from '@/lib/validation';
@@ -14,9 +14,11 @@ interface Props {
   onToggle: () => void;
   onStep: (direction: 1 | -1) => void;
   onEditValue: () => void;
+  /** Already formatted current streak (e.g. "12-day streak"); omitted when there is none. */
+  streak?: string;
 }
 
-export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
+export function HabitRow({ item, onToggle, onStep, onEditValue, streak }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { habit, state, week } = item;
@@ -37,6 +39,12 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
     </Text>
   );
 
+  const streakText = streak ? (
+    <Text variant="labelSmall" style={secondary}>
+      {streak}
+    </Text>
+  ) : null;
+
   const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
 
   if (habit.type === 'check') {
@@ -53,6 +61,7 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
             {nameLine}
             {weekLine}
           </View>
+          {streakText}
         </View>
       </TouchableRipple>
     );
@@ -76,6 +85,7 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
         <CheckMark checked={done} color={ink} ratio={atMost ? undefined : q.ratio} />
         <View style={styles.body}>
           {nameLine}
+          {streakText}
           {weekLine}
           <ProgressBar ratio={q.ratio} color={barColor} />
         </View>
@@ -132,5 +142,5 @@ const styles = StyleSheet.create({
   iconButton: { width: Size.touch, height: Size.touch, margin: 0 },
   value: { minWidth: Size.touch + Spacing.md, minHeight: Size.touch, justifyContent: 'center', borderRadius: Radius.md },
   valueInner: { alignItems: 'center', paddingHorizontal: Spacing.xs },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: Weight.bold },
 });

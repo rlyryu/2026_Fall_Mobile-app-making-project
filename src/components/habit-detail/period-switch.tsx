@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
-import { Size, Spacing } from '@/constants/theme';
+import { Size, Spacing, Weight } from '@/constants/theme';
 
 export interface PeriodOption<V extends string> {
   value: V;
@@ -51,5 +51,5 @@ export function PeriodSwitch<V extends string>({ options, value, onChange }: Pro
 const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   option: { minWidth: Size.touch * 0.75, minHeight: Size.touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xs },
-  selected: { fontWeight: '700', textDecorationLine: 'underline' },
+  selected: { fontWeight: Weight.bold, textDecorationLine: 'underline' },
 });

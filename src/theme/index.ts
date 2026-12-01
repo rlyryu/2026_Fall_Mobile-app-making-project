@@ -1,35 +1,46 @@
 /**
- * App theme: react-native-paper Material 3, re-colored to a monochrome "ink on paper" palette
- * (light/dark follows the system), plus a matching navigation theme for expo-router's
- * ThemeProvider so headers/tab bar use the same colors.
+ * App theme: react-native-paper Material 3, re-colored to a two-color "ink on paper" palette,
+ * plus a matching navigation theme for expo-router's ThemeProvider so headers/tab bar use the
+ * same colors. By default it is monochrome and follows the system's light/dark setting; the
+ * user can choose the background and accent (see `src/lib/palette.ts`).
  * Spacing/radius/sizes live in `src/constants/theme.ts`.
  */
 import { DarkTheme, DefaultTheme, type Theme as NavigationTheme } from 'expo-router';
-import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
+import { MD3DarkTheme, MD3LightTheme, type MD3Theme, type MD3TypescaleKey } from 'react-native-paper';
 
-const light = {
-  ink: '#111111',
-  paper: '#FAFAF8',
-  tint: '#F0EFEA',
-  muted: '#5F5F5B',
-  outline: '#8A8A85',
-  rule: '#DEDED9',
-} as const;
+import { Opacity, Type } from '@/constants/theme';
+import { withAlpha } from '@/lib/colors';
+import { buildPalette, type Palette, type PaletteChoice } from '@/lib/palette';
 
-const dark = {
-  ink: '#EDEDEA',
-  paper: '#121211',
-  tint: '#1F1F1D',
-  muted: '#A5A5A0',
-  outline: '#6F6F6B',
-  rule: '#2E2E2B',
-} as const;
+type TypeStyle = (typeof Type)[keyof typeof Type];
 
-function monochrome(base: MD3Theme, p: typeof light | typeof dark): MD3Theme {
+/** Paper variant = Figma text style (see `Type`); keeps Paper's font family. */
+function withType(base: MD3Theme['fonts'], key: `${MD3TypescaleKey}`, s: TypeStyle) {
+  return { ...base[key as MD3TypescaleKey], fontSize: s.size, lineHeight: s.line, fontWeight: s.weight, letterSpacing: s.tracking };
+}
+
+function typography(f: MD3Theme['fonts']): MD3Theme['fonts'] {
+  return {
+    ...f,
+    headlineSmall: withType(f, 'headlineSmall', Type.display),
+    titleLarge: withType(f, 'titleLarge', Type.heading),
+    titleMedium: withType(f, 'titleMedium', Type.title),
+    titleSmall: withType(f, 'titleSmall', Type.bodyStrong),
+    labelLarge: withType(f, 'labelLarge', Type.body),
+    labelMedium: withType(f, 'labelMedium', Type.label),
+    labelSmall: withType(f, 'labelSmall', Type.label),
+    bodyLarge: withType(f, 'bodyLarge', Type.name),
+    bodyMedium: withType(f, 'bodyMedium', Type.body),
+    bodySmall: withType(f, 'bodySmall', Type.body),
+  };
+}
+
+function toPaperTheme(base: MD3Theme, p: Palette): MD3Theme {
   return {
     ...base,
-    // Paper multiplies this for buttons (x5) and dialogs (x7): keep corners nearly square.
-    roundness: 1,
+    // Paper multiplies this for buttons (x5), segments (x5) and dialogs (x7): 0 = square corners.
+    roundness: 0,
+    fonts: typography(base.fonts),
     colors: {
       ...base.colors,
       primary: p.ink,
@@ -50,6 +61,7 @@ function monochrome(base: MD3Theme, p: typeof light | typeof dark): MD3Theme {
       onSurface: p.ink,
       surfaceVariant: p.tint,
       onSurfaceVariant: p.muted,
+      onSurfaceDisabled: withAlpha(p.ink, Opacity.disabled),
       outline: p.outline,
       outlineVariant: p.rule,
       inverseSurface: p.ink,
@@ -68,9 +80,6 @@ function monochrome(base: MD3Theme, p: typeof light | typeof dark): MD3Theme {
   };
 }
 
-export const paperLightTheme: MD3Theme = monochrome(MD3LightTheme, light);
-export const paperDarkTheme: MD3Theme = monochrome(MD3DarkTheme, dark);
-
 function toNavigationTheme(base: NavigationTheme, paper: MD3Theme): NavigationTheme {
   return {
     ...base,
@@ -87,5 +96,8 @@ function toNavigationTheme(base: NavigationTheme, paper: MD3Theme): NavigationTh
   };
 }
 
-export const navigationLightTheme = toNavigationTheme(DefaultTheme, paperLightTheme);
-export const navigationDarkTheme = toNavigationTheme(DarkTheme, paperDarkTheme);
+export function createAppTheme(choice: PaletteChoice): { paper: MD3Theme; navigation: NavigationTheme } {
+  const { palette, dark } = buildPalette(choice);
+  const paper = toPaperTheme(dark ? MD3DarkTheme : MD3LightTheme, palette);
+  return { paper, navigation: toNavigationTheme(dark ? DarkTheme : DefaultTheme, paper) };
+}

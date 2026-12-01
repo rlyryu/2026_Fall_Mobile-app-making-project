@@ -34,11 +34,7 @@ export function DateHeader({ date, today, onPrev, onNext, onToday }: Props) {
         <Text variant="titleMedium">
           {format(parseISODate(date), t('dateFormat.header'), { locale: dateLocale })}
         </Text>
-        {isToday ? (
-          <Text variant="labelSmall" style={{ color: theme.colors.primary }}>
-            {t('today.todayBadge')}
-          </Text>
-        ) : (
+        {isToday ? null : (
           <Button compact onPress={onToday}>
             {t('today.goToday')}
           </Button>
@@ -59,10 +55,9 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.xs,
     borderBottomWidth: Border.width,
   },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: Size.touch },
-  iconButton: { width: Size.touch, height: Size.touch },
+  iconButton: { width: Size.touch, height: Size.touch, margin: 0 },
 });

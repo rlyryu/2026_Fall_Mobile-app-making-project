@@ -6,6 +6,8 @@
  * (`createdAt`, `updatedAt`) are epoch milliseconds.
  */
 
+import type { AutoRule } from './auto-rule';
+
 /** Logical local date, `YYYY-MM-DD`. Never a UTC conversion. */
 export type ISODate = string;
 
@@ -54,6 +56,8 @@ export interface Habit {
   archivedAt: ISODate | null;
   sortOrder: number;
   createdAt: number;
+  /** Auto-check rule (check habits only); null = recorded by hand only. */
+  autoRule: AutoRule | null;
 }
 
 /** Fields of a habit that the rule functions need. */
@@ -84,10 +88,19 @@ export interface AppSettings {
   weekStart: WeekStart;
   /** 0-23. A day "starts" at this local hour; earlier hours belong to the previous day. */
   dayStartHour: number;
+  /** 0-23: daily reminder at this local hour; null = reminders off. */
+  reminderHour: number | null;
+  /** `#RRGGBB` for everything drawn in ink; null = the default (black, or light in dark mode). */
+  accentColor: string | null;
+  /** `#RRGGBB`; null = the default background, following the system's light / dark setting. */
+  backgroundColor: string | null;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   language: 'system',
   weekStart: 'sun',
   dayStartHour: 0,
+  reminderHour: null,
+  accentColor: null,
+  backgroundColor: null,
 };

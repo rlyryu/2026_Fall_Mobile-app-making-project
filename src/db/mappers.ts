@@ -1,5 +1,7 @@
 /** Row <-> domain conversion. Pure (no expo-sqlite import) so it can be unit tested. */
+import { parseAutoRule } from '@/lib/auto-rule';
 import { normalizeCategoryEmoji } from '@/lib/category-emoji';
+import { normalizeHexColor } from '@/lib/colors';
 import type {
   AppSettings,
   Category,
@@ -35,6 +37,8 @@ export interface HabitRow {
   archived_at: string | null;
   sort_order: number;
   created_at: number;
+  /** JSON (migration v3). */
+  auto_rule: string | null;
 }
 
 export interface HabitLogRow {
@@ -96,6 +100,8 @@ export function rowToHabit(r: HabitRow): Habit {
     archivedAt: r.archived_at,
     sortOrder: r.sort_order,
     createdAt: r.created_at,
+    // Auto rules only make sense for check habits; anything invalid means "manual".
+    autoRule: type === 'check' ? parseAutoRule(r.auto_rule) : null,
   };
 }
 
@@ -117,6 +123,8 @@ export function rowsToSettings(rows: readonly { key: string; value: string }[]):
   const language = map.get('language');
   const weekStart = map.get('week_start');
   const dayStartHour = Number(map.get('day_start_hour'));
+  const reminderHour = Number(map.get('reminder_hour'));
+  const isHour = (n: number) => Number.isInteger(n) && n >= 0 && n <= 23;
 
   return {
     language: (['system', 'ko', 'en'] as const).includes(language as LanguageSetting)
@@ -133,6 +141,14 @@ export function rowsToSettings(rows: readonly { key: string; value: string }[]):
       dayStartHour <= 23
         ? dayStartHour
         : DEFAULT_SETTINGS.dayStartHour,
+    // Stored as the hour, or "null" when off. Anything else = off.
+    reminderHour:
+      map.has('reminder_hour') && map.get('reminder_hour') !== '' && isHour(reminderHour)
+        ? reminderHour
+        : DEFAULT_SETTINGS.reminderHour,
+    // Stored as "#RRGGBB", or "null" for the default. Anything else = default.
+    accentColor: normalizeHexColor(map.get('accent_color') ?? ''),
+    backgroundColor: normalizeHexColor(map.get('background_color') ?? ''),
   };
 }
 
@@ -140,4 +156,7 @@ export const SETTING_KEYS = {
   language: 'language',
   weekStart: 'week_start',
   dayStartHour: 'day_start_hour',
+  reminderHour: 'reminder_hour',
+  accentColor: 'accent_color',
+  backgroundColor: 'background_color',
 } as const satisfies Record<keyof AppSettings, string>;

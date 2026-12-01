@@ -1,7 +1,7 @@
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple, useTheme } from 'react-native-paper';
 
-import { Border, Spacing } from '@/constants/theme';
+import { Border, Spacing, Weight } from '@/constants/theme';
 
 export interface CategoryTab {
   /** Category id; `null` = the "All" tab. */
@@ -49,5 +49,5 @@ const styles = StyleSheet.create({
   wrap: { borderBottomWidth: Border.width },
   content: { paddingHorizontal: Spacing.md, gap: Spacing.lg },
   tab: { paddingVertical: Spacing.sm, borderBottomWidth: 2 },
-  active: { fontWeight: '700' },
+  active: { fontWeight: Weight.bold },
 });

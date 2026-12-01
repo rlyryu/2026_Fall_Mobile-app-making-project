@@ -71,6 +71,7 @@ describe('mappers', () => {
       archived_at: null,
       sort_order: 0,
       created_at: 0,
+      auto_rule: null,
     };
     expect(rowToHabit(row)).toMatchObject({
       name: '운동',
@@ -79,24 +80,45 @@ describe('mappers', () => {
       recurrenceType: 'weekdays',
       recurrenceInterval: 2,
       daysOfWeek: [1, 3],
+      autoRule: null,
     });
+
+    const rule = '{"kind":"wake_screen","windowMin":45}';
+    expect(rowToHabit({ ...row, auto_rule: rule }).autoRule).toMatchObject({ kind: 'wake_screen', windowMin: 45 });
+    // invalid JSON, or a quantity habit -> manual
+    expect(rowToHabit({ ...row, auto_rule: '{oops' }).autoRule).toBeNull();
+    expect(rowToHabit({ ...row, type: 'quantity', auto_rule: rule }).autoRule).toBeNull();
   });
 
   it('builds settings with defaults for missing/invalid values', () => {
-    expect(rowsToSettings([])).toEqual({ language: 'system', weekStart: 'sun', dayStartHour: 0 });
+    const noColors = { accentColor: null, backgroundColor: null };
+    expect(rowsToSettings([])).toEqual({ language: 'system', weekStart: 'sun', dayStartHour: 0, reminderHour: null, ...noColors });
     expect(
       rowsToSettings([
         { key: 'language', value: 'ko' },
         { key: 'week_start', value: 'mon' },
         { key: 'day_start_hour', value: '4' },
+        { key: 'reminder_hour', value: '21' },
       ]),
-    ).toEqual({ language: 'ko', weekStart: 'mon', dayStartHour: 4 });
+    ).toEqual({ language: 'ko', weekStart: 'mon', dayStartHour: 4, reminderHour: 21, ...noColors });
     expect(
       rowsToSettings([
         { key: 'language', value: 'fr' },
         { key: 'week_start', value: 'tue' },
         { key: 'day_start_hour', value: '24' },
+        { key: 'reminder_hour', value: 'null' },
       ]),
-    ).toEqual({ language: 'system', weekStart: 'sun', dayStartHour: 0 });
+    ).toEqual({ language: 'system', weekStart: 'sun', dayStartHour: 0, reminderHour: null, ...noColors });
+    expect(rowsToSettings([{ key: 'reminder_hour', value: '0' }]).reminderHour).toBe(0);
+    expect(rowsToSettings([{ key: 'reminder_hour', value: '' }]).reminderHour).toBeNull();
+  });
+
+  it('reads chosen theme colors and treats anything else as the default', () => {
+    const settings = rowsToSettings([
+      { key: 'accent_color', value: '#1e4d8c' },
+      { key: 'background_color', value: 'null' },
+    ]);
+    expect(settings.accentColor).toBe('#1E4D8C');
+    expect(settings.backgroundColor).toBeNull();
   });
 });

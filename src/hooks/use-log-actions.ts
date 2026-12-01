@@ -26,13 +26,18 @@ export function useLogActions(date: ISODate) {
     };
 
     return {
-      /** check habit: tap toggles done <-> unrecorded. */
+      /**
+       * check habit: tap toggles done <-> not done. Normally "not done" deletes the row; for a
+       * habit with an auto rule it is kept as a manual 0, so the auto check never re-checks a
+       * day the user unchecked by hand (manual always wins).
+       */
       toggleCheck: (item: TodayItem) =>
-        guard(() =>
-          item.value !== null && item.value >= 1
-            ? deleteLog(db, item.habit.id, date)
-            : setLogValue(db, item.habit.id, date, 1),
-        ),
+        guard(() => {
+          if (item.value === null || item.value < 1) return setLogValue(db, item.habit.id, date, 1);
+          return item.habit.autoRule
+            ? setLogValue(db, item.habit.id, date, 0)
+            : deleteLog(db, item.habit.id, date);
+        }),
 
       /** quantity habit: +/- by one step. */
       step: (item: TodayItem, direction: 1 | -1) =>

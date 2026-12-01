@@ -15,7 +15,7 @@ export function SectionHeader({ title, right }: Props) {
   const theme = useTheme();
   return (
     <View style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
-      <Text variant="labelLarge" accessibilityRole="header" style={{ color: theme.colors.onSurfaceVariant }}>
+      <Text variant="labelMedium" accessibilityRole="header" style={{ color: theme.colors.onSurfaceVariant }}>
         {title}
       </Text>
       {right}

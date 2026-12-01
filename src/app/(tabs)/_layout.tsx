@@ -1,9 +1,9 @@
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router/js-tabs';
 import { useTranslation } from 'react-i18next';
+import { Text } from 'react-native';
 import { useTheme } from 'react-native-paper';
 
-import { Border, Size } from '@/constants/theme';
+import { Border, Spacing, Type, Weight } from '@/constants/theme';
 import { TABS } from '@/constants/tabs';
 
 export default function TabsLayout() {
@@ -13,18 +13,24 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        // Minimal chrome: flat header on paper, hairline above the tab bar, ink = active tab.
+        // Minimal chrome: flat header on paper, hairline above a text-only tab bar (active = bold ink).
         headerShadowVisible: false,
         headerTitleAlign: 'left',
         headerStyle: { backgroundColor: theme.colors.background },
-        headerTitleStyle: { color: theme.colors.onSurface, fontWeight: '700' },
+        headerTitleStyle: {
+          color: theme.colors.onSurface,
+          fontSize: Type.display.size,
+          fontWeight: Type.display.weight,
+          letterSpacing: Type.display.tracking,
+        },
         tabBarStyle: {
           backgroundColor: theme.colors.background,
           borderTopColor: theme.colors.outlineVariant,
           borderTopWidth: Border.width,
           elevation: 0,
         },
-        tabBarLabelStyle: { fontSize: 11 },
+        tabBarIconStyle: { display: 'none' },
+        tabBarItemStyle: { justifyContent: 'center', paddingVertical: Spacing.sm + Spacing.xs },
         tabBarActiveTintColor: theme.colors.onSurface,
         tabBarInactiveTintColor: theme.colors.onSurfaceVariant,
       }}>
@@ -34,12 +40,18 @@ export default function TabsLayout() {
           name={tab.name}
           options={{
             title: t(tab.titleKey),
-            tabBarIcon: ({ color, focused }) => (
-              <MaterialCommunityIcons
-                name={focused ? tab.iconFocused : tab.icon}
-                size={Size.tabIcon}
-                color={typeof color === 'string' ? color : theme.colors.primary}
-              />
+            headerShown: tab.header,
+            tabBarLabel: ({ focused, color, children }) => (
+              <Text
+                style={{
+                  color,
+                  fontSize: Type.label.size,
+                  lineHeight: Type.label.line,
+                  letterSpacing: Type.label.tracking,
+                  fontWeight: focused ? Weight.bold : Weight.medium,
+                }}>
+                {children}
+              </Text>
             ),
           }}
         />

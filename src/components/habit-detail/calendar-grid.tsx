@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { DayStateMark } from '@/components/common/day-state-mark';
-import { Size, Spacing } from '@/constants/theme';
+import { Size, Spacing, Weight } from '@/constants/theme';
 import type { CalendarDay } from '@/lib/calendar';
 import type { DayState } from '@/lib/stats';
 import type { ISODate } from '@/lib/types';
@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   head: { flex: 1, height: Size.touch / 2 + Spacing.xs, alignItems: 'center', justifyContent: 'center' },
   cell: { flex: 1, height: Size.calendarCell + Spacing.xs, alignItems: 'center', justifyContent: 'center' },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: Weight.bold },
 });

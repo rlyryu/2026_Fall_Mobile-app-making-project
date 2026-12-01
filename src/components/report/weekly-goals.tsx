@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Spacing } from '@/constants/theme';
+import { Spacing, Weight } from '@/constants/theme';
 import type { WeeklyGoal } from '@/lib/calendar';
 import type { Habit } from '@/lib/types';
 
@@ -62,5 +62,5 @@ const styles = StyleSheet.create({
   goal: { gap: Spacing.xs },
   goalText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: { flex: 1 },
-  bold: { fontWeight: '700' },
+  bold: { fontWeight: Weight.bold },
 });

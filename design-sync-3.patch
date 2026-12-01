@@ -1,0 +1,1502 @@
+diff --git a/src/app/(tabs)/habits.tsx b/src/app/(tabs)/habits.tsx
+index 074c434..34c0b7a 100755
+--- a/src/app/(tabs)/habits.tsx
++++ b/src/app/(tabs)/habits.tsx
+@@ -7,7 +7,9 @@ import { IconButton, useTheme } from 'react-native-paper';
+ import { EmptyState } from '@/components/common/empty-state';
+ import { type CategoryTab, CategoryTabs } from '@/components/habits/category-tabs';
+ import { HabitListRow } from '@/components/habits/habit-list-row';
++import { RateMeter } from '@/components/habits/rate-meter';
+ import { Spacing } from '@/constants/theme';
++import { useHabitStats } from '@/hooks/use-habit-stats';
+ import { useCategories, useHabits } from '@/hooks/use-habits';
+ import { groupByCategory } from '@/lib/grouping';
+ 
+@@ -17,6 +19,7 @@ export default function HabitsScreen() {
+   const navigation = useNavigation();
+   const habits = useHabits({ archived: false });
+   const categories = useCategories();
++  const stats = useHabitStats(habits);
+   const [selectedId, setSelectedId] = useState<number | null>(null); // null = All
+ 
+   useLayoutEffect(() => {
+@@ -24,7 +27,7 @@ export default function HabitsScreen() {
+       headerRight: () => (
+         <View style={styles.headerActions}>
+           <IconButton
+-            icon="shape-outline"
++            icon="folder-outline"
+             accessibilityLabel={t('habits.manageCategories')}
+             onPress={() => router.push('/categories')}
+           />
+@@ -77,6 +80,17 @@ export default function HabitsScreen() {
+               <HabitListRow
+                 habit={item}
+                 emoji={item.categoryId === null ? null : emojiById.get(item.categoryId)}
++                right={
++                  stats?.[item.id] ? (
++                    <RateMeter
++                      pct={stats[item.id].monthRate.pct}
++                      emptyLabel={t('report.rateNone')}
++                      accessibilityLabel={t('habitDetail.monthRate', {
++                        pct: stats[item.id].monthRate.pct === null ? t('report.rateNone') : `${stats[item.id].monthRate.pct}%`,
++                      })}
++                    />
++                  ) : null
++                }
+                 onPress={() => router.push({ pathname: '/habit/[id]', params: { id: String(item.id) } })}
+               />
+             )}
+diff --git a/src/app/(tabs)/index.tsx b/src/app/(tabs)/index.tsx
+index cd27237..3b6df03 100755
+--- a/src/app/(tabs)/index.tsx
++++ b/src/app/(tabs)/index.tsx
+@@ -1,15 +1,17 @@
+ import { useFocusEffect } from 'expo-router';
+-import { useCallback, useEffect, useState } from 'react';
++import { useCallback, useEffect, useMemo, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { ActivityIndicator, AppState, SectionList, StyleSheet, View } from 'react-native';
++import { ActivityIndicator, AppState, FlatList, StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ 
+ import { EmptyState } from '@/components/common/empty-state';
++import { ProgressBar } from '@/components/common/progress-bar';
+ import { DateHeader } from '@/components/today/date-header';
+ import { HabitRow } from '@/components/today/habit-row';
+ import { QuantityDialog } from '@/components/today/quantity-dialog';
+-import { Spacing } from '@/constants/theme';
++import { Border, Spacing } from '@/constants/theme';
++import { useHabitStats } from '@/hooks/use-habit-stats';
+ import { useLogActions } from '@/hooks/use-log-actions';
+ import { useLogicalToday } from '@/hooks/use-logical-today';
+ import { useTodaySections } from '@/hooks/use-today-sections';
+@@ -38,6 +40,11 @@ export default function HomeScreen() {
+   }, []);
+ 
+   const sections = useTodaySections(date, today);
++  // Flat list (no category grouping), in the same order the sections would have.
++  const items = useMemo(() => sections?.flatMap((s) => s.data), [sections]);
++  const habits = useMemo(() => items?.map((i) => i.habit), [items]);
++  const stats = useHabitStats(habits);
++  const doneCount = items?.filter((i) => i.state === 'done').length ?? 0;
+   const actions = useLogActions(date);
+   const [editing, setEditing] = useState<TodayItem | null>(null);
+ 
+@@ -53,35 +60,49 @@ export default function HomeScreen() {
+         onToday={() => goTo(today)}
+       />
+ 
+-      {sections === undefined ? (
++      {items === undefined ? (
+         <View style={styles.center}>
+           <ActivityIndicator accessibilityLabel={t('common.loading')} />
+         </View>
+       ) : (
+-        <SectionList
+-          sections={sections}
+-          keyExtractor={(item) => String(item.habit.id)}
+-          contentContainerStyle={sections.length === 0 ? styles.emptyContent : styles.listContent}
+-          stickySectionHeadersEnabled={false}
+-          renderSectionHeader={({ section }) => (
+-            <Text
+-              variant="labelLarge"
+-              style={[styles.sectionHeader, { color: theme.colors.onSurfaceVariant }]}>
+-              {section.title ?? t('habits.uncategorized')}
+-            </Text>
+-          )}
+-          renderItem={({ item }) => (
+-            <HabitRow
+-              item={item}
+-              onToggle={() => void actions.toggleCheck(item)}
+-              onStep={(direction) => void actions.step(item, direction)}
+-              onEditValue={() => setEditing(item)}
+-            />
+-          )}
+-          ListEmptyComponent={
+-            <EmptyState title={t('today.empty')} hint={t('today.emptyHint')} icon="calendar-blank-outline" />
+-          }
+-        />
++        <>
++          <FlatList
++            data={items}
++            keyExtractor={(item) => String(item.habit.id)}
++            style={styles.list}
++            contentContainerStyle={items.length === 0 ? styles.emptyContent : undefined}
++            renderItem={({ item }) => {
++              const current = stats?.[item.habit.id]?.currentStreak ?? 0;
++              const weekly = item.habit.recurrenceType === 'weekly_count';
++              return (
++                <HabitRow
++                  item={item}
++                  streak={current > 0 ? t(weekly ? 'today.streakWeeks' : 'today.streakDays', { count: current }) : undefined}
++                  onToggle={() => void actions.toggleCheck(item)}
++                  onStep={(direction) => void actions.step(item, direction)}
++                  onEditValue={() => setEditing(item)}
++                />
++              );
++            }}
++            ListEmptyComponent={
++              <EmptyState title={t('today.empty')} hint={t('today.emptyHint')} icon="calendar-blank-outline" />
++            }
++          />
++          {items.length > 0 ? (
++            <View
++              accessible
++              accessibilityLabel={`${doneCount} / ${items.length} ${t(date === today ? 'today.doneToday' : 'today.doneThatDay')}`}
++              style={[styles.summary, { borderTopColor: theme.colors.outlineVariant }]}>
++              <View style={styles.summaryCount}>
++                <Text variant="headlineSmall">{`${doneCount} / ${items.length}`}</Text>
++                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
++                  {t(date === today ? 'today.doneToday' : 'today.doneThatDay')}
++                </Text>
++              </View>
++              <ProgressBar ratio={items.length > 0 ? doneCount / items.length : 0} color={theme.colors.onSurface} />
++            </View>
++          ) : null}
++        </>
+       )}
+ 
+       {editing ? (
+@@ -106,11 +127,14 @@ export default function HomeScreen() {
+ const styles = StyleSheet.create({
+   screen: { flex: 1 },
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+-  listContent: { paddingBottom: Spacing.lg },
++  list: { flex: 1 },
+   emptyContent: { flexGrow: 1 },
+-  sectionHeader: {
++  summary: {
+     paddingHorizontal: Spacing.md,
+-    paddingTop: Spacing.md,
+-    paddingBottom: Spacing.xs,
++    paddingTop: Spacing.sm,
++    paddingBottom: Spacing.md,
++    gap: Spacing.sm,
++    borderTopWidth: Border.width,
+   },
++  summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
+ });
+diff --git a/src/app/(tabs)/report.tsx b/src/app/(tabs)/report.tsx
+index 782a626..ee4f86d 100755
+--- a/src/app/(tabs)/report.tsx
++++ b/src/app/(tabs)/report.tsx
+@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
+ import { MonoSegmented } from '@/components/common/mono-segmented';
+ import { MonthReport } from '@/components/report/month-report';
+ import { WeekReport } from '@/components/report/week-report';
+-import { Spacing } from '@/constants/theme';
++import { Size, Spacing } from '@/constants/theme';
+ import { useCsvExport } from '@/hooks/use-csv-export';
+ import { useLogicalToday } from '@/hooks/use-logical-today';
+ import { getMonthOf, type ISOMonth } from '@/lib/date';
+@@ -46,9 +46,10 @@ export default function ReportScreen() {
+         style={styles.toggle}
+       />
+       <IconButton
+-        icon="share-variant-outline"
++        icon="export-variant"
+         accessibilityLabel={t('report.shareMonth')}
+         onPress={() => void exportMonthReport(shareMonth)}
++        style={styles.share}
+       />
+     </View>
+   );
+@@ -66,6 +67,7 @@ export default function ReportScreen() {
+ 
+ const styles = StyleSheet.create({
+   screen: { flex: 1 },
+-  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
++  toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: Spacing.md },
+   toggle: { width: 176 },
++  share: { width: Size.touch, height: Size.touch, margin: 0 },
+ });
+diff --git a/src/app/habit/[id].tsx b/src/app/habit/[id].tsx
+index cde49f2..ce366b5 100755
+--- a/src/app/habit/[id].tsx
++++ b/src/app/habit/[id].tsx
+@@ -2,7 +2,7 @@ import { format } from 'date-fns';
+ import { router, Stack, useLocalSearchParams } from 'expo-router';
+ import { useMemo, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
++import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+ import { IconButton, Text, useTheme } from 'react-native-paper';
+ 
+ import { EmptyState } from '@/components/common/empty-state';
+@@ -12,19 +12,24 @@ import { PeriodSwitch } from '@/components/habit-detail/period-switch';
+ import { SectionHeader } from '@/components/habit-detail/section-header';
+ import { type StatTile, StatTiles } from '@/components/habit-detail/stat-tiles';
+ import { type StreakItem, StreakList } from '@/components/habit-detail/streak-list';
+-import { formatHabitSummary } from '@/components/habits/habit-summary';
+ import { Size, Spacing } from '@/constants/theme';
+ import { useHabitDetail } from '@/hooks/use-habit-detail';
+ import { useLogicalToday } from '@/hooks/use-logical-today';
+ import { useSettings } from '@/hooks/use-settings';
+ import { buildMonthWeeks } from '@/lib/calendar';
+ import { addMonths, getMonthOf, getMonthRange, type ISOMonth, parseISODate } from '@/lib/date';
+-import { type DayState, getDayState, getMonthHistory, getRate, getStreaks } from '@/lib/stats';
++import {
++  type DayState,
++  getDayState,
++  getPeriodHistory,
++  getRate,
++  getStreakRuns,
++  getStreaks,
++  type HistoryPeriod,
++} from '@/lib/stats';
+ import type { ISODate } from '@/lib/types';
+ import { orderedWeekdays } from '@/lib/week';
+ 
+-type ChartPeriod = 'week' | 'month' | 'year';
+-
+ /**
+  * Habit detail. The habit-detail components are display-only: every figure is computed here
+  * from getRate / getStreaks / getMonthHistory, and calendar cells use the same getDayState
+@@ -42,8 +47,11 @@ export default function HabitDetailScreen() {
+   const habitId = Number(id);
+   const data = useHabitDetail(habitId);
+   const [calMonth, setCalMonth] = useState<ISOMonth>(currentMonth);
++  const [period, setPeriod] = useState<HistoryPeriod>('month');
++  // Streak list order. Longest first by default; the toggle shows the order it will switch to.
++  const [longestFirst, setLongestFirst] = useState(true);
+ 
+-  const fmt = (date: ISODate, key: 'dateFormat.short' | 'dateFormat.month' | 'dateFormat.monthShort') =>
++  const fmt = (date: ISODate, key: 'dateFormat.short' | 'dateFormat.month' | 'dateFormat.monthShort' | 'dateFormat.monthYearShort') =>
+     format(parseISODate(date), t(key), { locale: dateLocale });
+ 
+   const stats = useMemo(() => {
+@@ -53,9 +61,10 @@ export default function HabitDetailScreen() {
+     return {
+       monthRate: getRate(habit, values, start, end, today, weekStart),
+       streaks: getStreaks(habit, values, today, weekStart),
+-      history: getMonthHistory(habit, values, currentMonth, today, weekStart, 6),
++      runs: getStreakRuns(habit, values, today, weekStart),
++      history: getPeriodHistory(habit, values, period, today, weekStart, 6),
+     };
+-  }, [data, currentMonth, today, weekStart]);
++  }, [data, currentMonth, period, today, weekStart]);
+ 
+   const header = (
+     <Stack.Screen
+@@ -93,7 +102,7 @@ export default function HabitDetailScreen() {
+ 
+   const { habit, category, values } = data;
+   const weekly = habit.recurrenceType === 'weekly_count';
+-  const { monthRate, streaks, history } = stats;
++  const { monthRate, streaks, runs, history } = stats;
+   const pctText = (pct: number | null) => (pct === null ? t('report.rateNone') : `${pct}%`);
+   const unitKey = weekly ? 'habitDetail.unitWeeks' : 'habitDetail.unitDays';
+   const lengthKey = weekly ? 'habitDetail.streakWeeks' : 'habitDetail.streakDays';
+@@ -109,7 +118,10 @@ export default function HabitDetailScreen() {
+   ];
+ 
+   const bars: BarDatum[] = history.map((m) => {
+-    const label = fmt(getMonthRange(m.month).start, 'dateFormat.monthShort');
++    const label =
++      period === 'year'
++        ? m.start.slice(0, 4)
++        : fmt(m.start, period === 'week' ? 'dateFormat.short' : 'dateFormat.monthShort');
+     const pct = pctText(m.pct);
+     return {
+       label,
+@@ -122,15 +134,21 @@ export default function HabitDetailScreen() {
+     };
+   });
+ 
+-  const streakItems: StreakItem[] = streaks.top3.map((run) => ({
+-    key: run.start,
+-    rangeLabel: t('report.weekRange', { start: fmt(run.start, 'dateFormat.short'), end: fmt(run.end, 'dateFormat.short') }),
+-    lengthLabel: t(lengthKey, { count: run.length }),
+-    ratio: streaks.best > 0 ? run.length / streaks.best : 0,
+-  }));
++  // Every streak (not just the top 3). The run that is still going is the latest one, and only
++  // when the current streak is its whole length.
++  const latestEnd = runs.reduce((acc, r) => (r.end > acc ? r.end : acc), '');
++  const ordered = longestFirst ? runs : [...runs].reverse();
++  const streakItems: StreakItem[] = ordered.map((run) => {
++    const ongoing = streaks.current > 0 && run.end === latestEnd && run.length === streaks.current;
++    const range = t('report.weekRange', { start: fmt(run.start, 'dateFormat.short'), end: fmt(run.end, 'dateFormat.short') });
++    return {
++      key: run.start,
++      rangeLabel: ongoing ? `${range} · ${t('habitDetail.ongoing')}` : range,
++      lengthLabel: t(lengthKey, { count: run.length }),
++      ratio: streaks.best > 0 ? run.length / streaks.best : 0,
++    };
++  });
+ 
+-  // Calendar: from the habit's first month up to the current month.
+-  const firstMonth = getMonthOf(habit.startDate) < currentMonth ? getMonthOf(habit.startDate) : currentMonth;
+   // Same call as WeekBlock in the monthly report.
+   const stateFor = (date: ISODate) => getDayState(habit, date, values, today, weekStart);
+   const labelFor = (date: ISODate, state: DayState) =>
+@@ -142,20 +160,14 @@ export default function HabitDetailScreen() {
+       contentContainerStyle={styles.content}>
+       {header}
+ 
+-      {/* Name, category, recurrence, this month's rate */}
++      {/* Category above the name (no subtitle) */}
+       <View style={styles.intro}>
++        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
++          {category?.name ?? t('habits.uncategorized')}
++        </Text>
+         <Text variant="headlineSmall" accessibilityRole="header">
+           {habit.name}
+         </Text>
+-        <Text variant="bodyMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+-          {[category?.name ?? t('habits.uncategorized'), formatHabitSummary(habit, t, weekStart)].join(' · ')}
+-        </Text>
+-        <Text variant="bodyMedium">
+-          {t('habitDetail.monthRate', { pct: pctText(monthRate.pct) })}
+-          {monthRate.scheduled > 0
+-            ? ` · ${t(weekly ? 'report.rateWeeks' : 'report.rateDays', { done: monthRate.done, scheduled: monthRate.scheduled })}`
+-            : ''}
+-        </Text>
+         {habit.archivedAt ? (
+           <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+             {t('habitDetail.archivedOn', { date: fmt(habit.archivedAt, 'dateFormat.short') })}
+@@ -169,23 +181,13 @@ export default function HabitDetailScreen() {
+         <SectionHeader
+           title={t('habitDetail.chart')}
+           right={
+-            <PeriodSwitch<ChartPeriod>
+-              value="month"
+-              onChange={() => {}}
++            <PeriodSwitch<HistoryPeriod>
++              value={period}
++              onChange={setPeriod}
+               options={[
+-                {
+-                  value: 'week',
+-                  label: t('habitDetail.periodWeek'),
+-                  accessibilityLabel: t('habitDetail.periodSoon', { period: t('habitDetail.periodWeek') }),
+-                  disabled: true,
+-                },
+-                { value: 'month', label: t('habitDetail.periodMonth'), accessibilityLabel: t('habitDetail.chart') },
+-                {
+-                  value: 'year',
+-                  label: t('habitDetail.periodYear'),
+-                  accessibilityLabel: t('habitDetail.periodSoon', { period: t('habitDetail.periodYear') }),
+-                  disabled: true,
+-                },
++                { value: 'week', label: t('habitDetail.periodWeek'), accessibilityLabel: t('habitDetail.periodWeek') },
++                { value: 'month', label: t('habitDetail.periodMonth'), accessibilityLabel: t('habitDetail.periodMonth') },
++                { value: 'year', label: t('habitDetail.periodYear'), accessibilityLabel: t('habitDetail.periodYear') },
+               ]}
+             />
+           }
+@@ -195,20 +197,20 @@ export default function HabitDetailScreen() {
+ 
+       <View style={styles.section}>
+         <SectionHeader
+-          title={t('habitDetail.calendar')}
++          title={t('habitDetail.calendar', { month: fmt(getMonthRange(calMonth).start, 'dateFormat.monthYearShort') })}
+           right={
+             <View style={styles.monthNav}>
+               <IconButton
+                 icon="chevron-left"
+                 size={Size.tabIcon * 0.75}
+-                disabled={calMonth <= firstMonth}
++                style={styles.navButton}
+                 onPress={() => setCalMonth((m) => addMonths(m, -1))}
+                 accessibilityLabel={t('report.prevMonth')}
+               />
+-              <Text variant="labelLarge">{fmt(getMonthRange(calMonth).start, 'dateFormat.month')}</Text>
+               <IconButton
+                 icon="chevron-right"
+                 size={Size.tabIcon * 0.75}
++                style={styles.navButton}
+                 disabled={calMonth >= currentMonth}
+                 onPress={() => setCalMonth((m) => addMonths(m, 1))}
+                 accessibilityLabel={t('report.nextMonth')}
+@@ -226,7 +228,19 @@ export default function HabitDetailScreen() {
+       </View>
+ 
+       <View style={styles.section}>
+-        <SectionHeader title={t('habitDetail.streaks')} />
++        <SectionHeader
++          title={t('habitDetail.streaks')}
++          right={
++            <Pressable
++              onPress={() => setLongestFirst((v) => !v)}
++              accessibilityRole="button"
++              accessibilityLabel={t(longestFirst ? 'habitDetail.sortAsc' : 'habitDetail.sortDesc')}
++              style={styles.sortButton}>
++              {/* Shows the order the next tap switches to. */}
++              <Text variant="titleMedium">{longestFirst ? '🔼' : '🔽'}</Text>
++            </Pressable>
++          }
++        />
+         {streakItems.length > 0 ? (
+           <StreakList items={streakItems} />
+         ) : (
+@@ -242,8 +256,10 @@ export default function HabitDetailScreen() {
+ const styles = StyleSheet.create({
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+   content: { paddingBottom: Spacing.xl },
+-  intro: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.lg, gap: Spacing.xs },
++  intro: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.md, gap: 2 },
+   section: { marginTop: Spacing.lg },
+   monthNav: { flexDirection: 'row', alignItems: 'center' },
++  navButton: { margin: 0, width: Size.touch * 0.8, height: Size.touch * 0.8 },
++  sortButton: { width: Size.touch * 0.8, height: Size.touch * 0.8, alignItems: 'center', justifyContent: 'center' },
+   empty: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md },
+ });
+diff --git a/src/components/habits/rate-meter.tsx b/src/components/habits/rate-meter.tsx
+new file mode 100644
+index 0000000..da66f7e
+--- /dev/null
++++ b/src/components/habits/rate-meter.tsx
+@@ -0,0 +1,31 @@
++import { StyleSheet, View } from 'react-native';
++import { Text, useTheme } from 'react-native-paper';
++
++import { ProgressBar } from '@/components/common/progress-bar';
++import { Size } from '@/constants/theme';
++
++interface Props {
++  /** Rounded percentage, or null when nothing was scheduled (shown as `emptyLabel`). */
++  pct: number | null;
++  emptyLabel: string;
++  /** Spoken label for the whole meter. */
++  accessibilityLabel: string;
++}
++
++/** This month's achievement in the Habits list: percentage over a thin bar. */
++export function RateMeter({ pct, emptyLabel, accessibilityLabel }: Props) {
++  const theme = useTheme();
++  return (
++    <View accessible accessibilityLabel={accessibilityLabel} style={styles.wrap}>
++      <Text variant="labelSmall" style={[styles.pct, { color: theme.colors.onSurfaceVariant }]}>
++        {pct === null ? emptyLabel : `${pct}%`}
++      </Text>
++      <ProgressBar ratio={(pct ?? 0) / 100} color={theme.colors.onSurface} />
++    </View>
++  );
++}
++
++const styles = StyleSheet.create({
++  wrap: { width: Size.rateBarWidth, gap: 4 },
++  pct: { textAlign: 'right' },
++});
+diff --git a/src/components/report/month-report.tsx b/src/components/report/month-report.tsx
+index 0236b3a..39348d9 100755
+--- a/src/components/report/month-report.tsx
++++ b/src/components/report/month-report.tsx
+@@ -4,16 +4,15 @@ import { useTranslation } from 'react-i18next';
+ import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+ 
+ import { EmptyState } from '@/components/common/empty-state';
+-import { Spacing } from '@/constants/theme';
++import { Size, Spacing } from '@/constants/theme';
+ import { useReportData } from '@/hooks/use-report-data';
+ import { useSettings } from '@/hooks/use-settings';
+-import { buildMonthWeeks, getReportRates } from '@/lib/calendar';
++import { buildMonthWeeks, getReportRates, primaryRate } from '@/lib/calendar';
+ import { addMonths, getMonthRange, type ISOMonth, parseISODate } from '@/lib/date';
+ import type { ISODate } from '@/lib/types';
+ 
+ import { ReportHeader } from './report-header';
+ import { WeekBlock } from './week-block';
+-import { WeekdayRow } from './weekday-row';
+ 
+ interface Props {
+   month: ISOMonth;
+@@ -44,6 +43,7 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle
+   return (
+     <View style={styles.screen}>
+       <ReportHeader
++        variant="month"
+         label={format(parseISODate(start), t('dateFormat.month'), { locale: dateLocale })}
+         prevLabel={t('report.prevMonth')}
+         nextLabel={t('report.nextMonth')}
+@@ -53,7 +53,6 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle
+         rates={view?.rates}
+         toggle={toggle}
+       />
+-      <WeekdayRow weekStart={weekStart} />
+ 
+       {data === undefined || view === undefined ? (
+         <View style={styles.center}>
+@@ -63,16 +62,24 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle
+         <EmptyState title={t('report.emptyMonth')} icon="calendar-month-outline" />
+       ) : (
+         <ScrollView contentContainerStyle={styles.content}>
+-          {view.weeks.map((week) => (
+-            <WeekBlock
+-              key={week[0].date}
+-              week={week}
+-              habits={data.habits}
+-              logs={data.logs}
+-              today={today}
+-              weekStart={weekStart}
+-            />
+-          ))}
++          {view.weeks.map((week, i) => {
++            const days = week.filter((d) => d.inMonth);
++            const weekRate = primaryRate(
++              getReportRates(data.habits, data.logs, days[0].date, days[days.length - 1].date, today, weekStart),
++            );
++            return (
++              <WeekBlock
++                key={week[0].date}
++                week={week}
++                habits={data.habits}
++                logs={data.logs}
++                today={today}
++                weekStart={weekStart}
++                weekNumber={i + 1}
++                pct={weekRate.pct}
++              />
++            );
++          })}
+         </ScrollView>
+       )}
+     </View>
+@@ -82,5 +89,5 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle
+ const styles = StyleSheet.create({
+   screen: { flex: 1 },
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+-  content: { paddingBottom: Spacing.lg },
++  content: { gap: Size.weekBlockGap, paddingBottom: Spacing.md },
+ });
+diff --git a/src/components/report/report-header.tsx b/src/components/report/report-header.tsx
+index 1312949..a5504a8 100755
+--- a/src/components/report/report-header.tsx
++++ b/src/components/report/report-header.tsx
+@@ -5,11 +5,13 @@ import { IconButton, Text, useTheme } from 'react-native-paper';
+ 
+ import { ProgressBar } from '@/components/common/progress-bar';
+ import { Border, Opacity, Size, Spacing } from '@/constants/theme';
+-import type { ReportRates } from '@/lib/calendar';
++import { type ReportRates, primaryRate } from '@/lib/calendar';
+ import type { Rate } from '@/lib/stats';
+ 
+ interface Props {
+-  /** Period label, e.g. "2026년 11월" or "11월 8일 – 11월 14일". */
++  /** `month`: one headline rate (big %, "done / scheduled", bar). `week`: labelled rate lines. */
++  variant: 'month' | 'week';
++  /** Period label, e.g. "November 2026" or "Nov 8 – Nov 14". */
+   label: string;
+   prevLabel: string;
+   nextLabel: string;
+@@ -17,17 +19,17 @@ interface Props {
+   onPrev: () => void;
+   onNext: () => void;
+   rates: ReportRates | undefined;
+-  /** Rendered between the period navigation and the rate lines (monthly/weekly switch + share). */
++  /** Rendered between the period navigation and the rates (monthly/weekly switch + share). */
+   toggle?: ReactNode;
+ }
+ 
+-/** Period navigation plus the period's completion, one line per unit (days / weeks). */
+-export function ReportHeader({ label, prevLabel, nextLabel, canGoNext, onPrev, onNext, rates, toggle }: Props) {
++/** Period navigation, the monthly/weekly switch row, then the period's completion. */
++export function ReportHeader({ variant, label, prevLabel, nextLabel, canGoNext, onPrev, onNext, rates, toggle }: Props) {
+   const { t } = useTranslation();
+   const theme = useTheme();
+ 
+   return (
+-    <View style={[styles.container, { borderBottomColor: theme.colors.outlineVariant }]}>
++    <View>
+       <View style={styles.nav}>
+         <IconButton icon="chevron-left" onPress={onPrev} accessibilityLabel={prevLabel} style={styles.icon} />
+         <Text variant="titleMedium" style={styles.label} accessibilityRole="header">
+@@ -42,16 +44,44 @@ export function ReportHeader({ label, prevLabel, nextLabel, canGoNext, onPrev, o
+         />
+       </View>
+       {toggle}
+-      {rates?.hasDaily ? (
+-        <RateLine label={t('report.dailyRate')} rate={rates.daily} detailKey="report.rateDays" />
+-      ) : null}
+-      {rates?.hasWeekly ? (
+-        <RateLine label={t('report.weeklyRate')} rate={rates.weekly} detailKey="report.rateWeeks" />
++      {rates && variant === 'month' ? <Summary rate={primaryRate(rates)} /> : null}
++      {rates && variant === 'week' ? (
++        <View style={[styles.lines, { borderBottomColor: theme.colors.outlineVariant }]}>
++          {rates.hasDaily ? (
++            <RateLine label={t('report.dailyRate')} rate={rates.daily} detailKey="report.rateDays" />
++          ) : null}
++          {rates.hasWeekly ? (
++            <RateLine label={t('report.weeklyRate')} rate={rates.weekly} detailKey="report.rateWeeks" />
++          ) : null}
++        </View>
+       ) : null}
+     </View>
+   );
+ }
+ 
++/** Month headline: "80%  57 / 71 done" over a thin bar. */
++function Summary({ rate }: { rate: Rate }) {
++  const { t } = useTranslation();
++  const theme = useTheme();
++  const pctText = rate.pct === null ? t('report.rateNone') : t('report.rate', { pct: rate.pct });
++  const detail = t('report.doneCount', { done: rate.done, scheduled: rate.scheduled });
++
++  return (
++    <View
++      style={styles.summary}
++      accessible
++      accessibilityLabel={`${pctText}, ${detail}`}>
++      <View style={styles.summaryCount}>
++        <Text variant="headlineSmall">{pctText}</Text>
++        <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
++          {detail}
++        </Text>
++      </View>
++      <ProgressBar ratio={rate.pct === null ? 0 : rate.pct / 100} color={theme.colors.onSurface} />
++    </View>
++  );
++}
++
+ function RateLine({
+   label,
+   rate,
+@@ -88,15 +118,18 @@ function RateLine({
+ }
+ 
+ const styles = StyleSheet.create({
+-  container: {
++  // IconButton has a default margin of 6; the design puts the 48px buttons 4px from the edge.
++  nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.xs },
++  label: { flex: 1, textAlign: 'center', fontWeight: '500' },
++  icon: { width: Size.touch, height: Size.touch, margin: 0 },
++  summary: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: 6 },
++  summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
++  lines: {
+     paddingHorizontal: Spacing.md,
+     paddingBottom: Spacing.sm,
+     gap: Spacing.sm,
+     borderBottomWidth: Border.width,
+   },
+-  nav: { flexDirection: 'row', alignItems: 'center' },
+-  label: { flex: 1, textAlign: 'center' },
+-  icon: { width: Size.touch, height: Size.touch },
+   rateLine: { gap: Spacing.xs },
+   rateText: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
+   rateLabel: { flex: 1 },
+diff --git a/src/components/report/week-block.tsx b/src/components/report/week-block.tsx
+index fa9b291..9385328 100755
+--- a/src/components/report/week-block.tsx
++++ b/src/components/report/week-block.tsx
+@@ -4,12 +4,13 @@ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+ import { DayStateMark } from '@/components/common/day-state-mark';
+-import { Border, Radius, Size, Spacing } from '@/constants/theme';
++import { Size, Spacing } from '@/constants/theme';
+ import { useSettings } from '@/hooks/use-settings';
+ import type { CalendarDay } from '@/lib/calendar';
+ import { compareISODate, parseISODate } from '@/lib/date';
+-import { getDayAggregate, getDayState, type LogsByHabit } from '@/lib/stats';
++import { getDayState, type LogsByHabit } from '@/lib/stats';
+ import type { Habit, ISODate, WeekStart } from '@/lib/types';
++import { orderedWeekdays } from '@/lib/week';
+ 
+ interface Props {
+   week: CalendarDay[];
+@@ -17,41 +18,61 @@ interface Props {
+   logs: LogsByHabit;
+   today: ISODate;
+   weekStart: WeekStart;
++  /** Monthly report only: "Week 2 · 11.8 – 11.14" with the week's rate at the right. */
++  weekNumber?: number;
++  pct?: number | null;
+ }
+ 
+ /**
+- * One week of the report: 7 day columns × one row per habit, plus a per-day aggregate bar.
+- * Everything is view-only. Days with `inMonth: false` are left blank.
++ * One week of the report: a header (monthly report only), the weekday over date for each
++ * column, then one row per habit. No rules or aggregates: just the day marks. Everything is
++ * view-only. Days with `inMonth: false` are left blank.
+  */
+-export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
++export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pct }: Props) {
+   const { t } = useTranslation();
+   const theme = useTheme();
+   const { dateLocale } = useSettings();
+ 
+-  const label = (date: ISODate) => format(parseISODate(date), t('dateFormat.short'), { locale: dateLocale });
+-  const todayTone = (date: ISODate) => (date === today ? { backgroundColor: theme.colors.surfaceVariant } : null);
+-  // The marks carry the "today" tint themselves; only the date header and the bar cell need it here.
++  const fmt = (date: ISODate, key: 'dateFormat.short' | 'dateFormat.compact') =>
++    format(parseISODate(date), t(key), { locale: dateLocale });
++  const weekdays = orderedWeekdays(weekStart);
++  const inMonthDays = week.filter((d) => d.inMonth);
+ 
+   return (
+-    <View style={[styles.block, { borderBottomColor: theme.colors.outlineVariant }]}>
+-      {/* Date header row (view-only) */}
++    <View style={styles.block}>
++      {weekNumber !== undefined && inMonthDays.length > 0 ? (
++        <View style={styles.header}>
++          <Text variant="labelMedium">
++            {t('report.weekN', {
++              n: weekNumber,
++              range: `${fmt(inMonthDays[0].date, 'dateFormat.compact')} – ${fmt(inMonthDays[inMonthDays.length - 1].date, 'dateFormat.compact')}`,
++            })}
++          </Text>
++          <Text variant="labelMedium" style={styles.bold}>
++            {pct === null || pct === undefined ? t('report.rateNone') : t('report.rate', { pct })}
++          </Text>
++        </View>
++      ) : null}
++
++      {/* Weekday over date */}
+       <View style={styles.row}>
+         <View style={styles.nameCell} />
+-        {week.map((d) => {
+-          if (!d.inMonth) return <View key={d.date} style={styles.cell} />;
++        {week.map((d, i) => {
++          if (!d.inMonth) return <View key={d.date} style={styles.dayHeader} />;
+           const future = compareISODate(d.date, today) > 0;
++          const isToday = d.date === today;
+           return (
+             <View
+               key={d.date}
+               accessible
+-              accessibilityLabel={label(d.date)}
+-              style={[styles.cell, styles.headerCell, todayTone(d.date)]}>
++              accessibilityLabel={fmt(d.date, 'dateFormat.short')}
++              style={[styles.dayHeader, isToday && { backgroundColor: theme.colors.surfaceVariant }]}>
++              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
++                {t(`weekday.${weekdays[i]}`)}
++              </Text>
+               <Text
+                 variant="labelMedium"
+-                style={[
+-                  d.date === today && styles.bold,
+-                  future && { color: theme.colors.onSurfaceDisabled },
+-                ]}>
++                style={[isToday && styles.bold, future && { color: theme.colors.onSurfaceDisabled }]}>
+                 {Number(d.date.slice(8))}
+               </Text>
+             </View>
+@@ -63,7 +84,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
+       {habits.map((h) => (
+         <View key={h.id} style={styles.row}>
+           <View style={styles.nameCell}>
+-            <Text variant="bodySmall" numberOfLines={1}>
++            <Text variant="labelMedium" numberOfLines={1}>
+               {h.name}
+             </Text>
+           </View>
+@@ -75,7 +96,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
+                 key={d.date}
+                 accessible
+                 accessibilityLabel={t('report.cell', {
+-                  date: label(d.date),
++                  date: fmt(d.date, 'dateFormat.short'),
+                   name: h.name,
+                   state: t(`dayState.${state}`),
+                 })}
+@@ -86,67 +107,17 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
+           })}
+         </View>
+       ))}
+-
+-      {/* Per-day aggregate (done / scheduled across habits) */}
+-      <View style={styles.row}>
+-        <View style={styles.nameCell} />
+-        {week.map((d) => {
+-          if (!d.inMonth) return <View key={d.date} style={styles.barCell} />;
+-          const agg = getDayAggregate(d.date, habits, logs, today, weekStart);
+-          const ratio = agg.scheduled > 0 ? agg.done / agg.scheduled : 0;
+-          return (
+-            <View
+-              key={d.date}
+-              accessible={agg.scheduled > 0}
+-              accessibilityLabel={t('report.dayAggregate', {
+-                date: label(d.date),
+-                done: agg.done,
+-                scheduled: agg.scheduled,
+-              })}
+-              style={[styles.barCell, todayTone(d.date)]}>
+-              <View style={[styles.barTrack, { borderBottomColor: theme.colors.outlineVariant }]}>
+-                {agg.scheduled > 0 ? (
+-                  <View
+-                    style={[
+-                      styles.barFill,
+-                      { height: `${Math.round(ratio * 100)}%`, backgroundColor: theme.colors.onSurfaceVariant },
+-                    ]}
+-                  />
+-                ) : null}
+-              </View>
+-            </View>
+-          );
+-        })}
+-      </View>
+     </View>
+   );
+ }
+ 
+ const styles = StyleSheet.create({
+-  block: { paddingVertical: Spacing.sm, borderBottomWidth: Border.width },
++  block: { paddingHorizontal: Spacing.md, gap: Size.monthCellGap },
++  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: Spacing.xs },
+   // Square cells sit close together (gap); the habit-name column takes the remaining width.
+-  row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap, paddingRight: Spacing.md },
+-  nameCell: {
+-    flex: 1,
+-    minWidth: Size.monthNameColumn,
+-    paddingLeft: Spacing.md,
+-    paddingRight: Spacing.xs,
+-  },
++  row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap },
++  nameCell: { flex: 1, minWidth: Size.monthNameColumn },
+   cell: { width: Size.monthCell, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
+-  headerCell: { borderRadius: Radius.sm },
+-  barCell: {
+-    width: Size.monthCell,
+-    height: Size.dayBarHeight + Spacing.xs,
+-    alignItems: 'center',
+-    justifyContent: 'flex-end',
+-  },
+-  barTrack: {
+-    width: Size.dayBarWidth * 2,
+-    height: Size.dayBarHeight,
+-    alignItems: 'center',
+-    justifyContent: 'flex-end',
+-    borderBottomWidth: Border.width,
+-  },
+-  barFill: { width: Size.dayBarWidth, borderTopLeftRadius: Radius.sm, borderTopRightRadius: Radius.sm },
++  dayHeader: { width: Size.monthCell, alignItems: 'center' },
+   bold: { fontWeight: '700' },
+ });
+diff --git a/src/components/report/week-report.tsx b/src/components/report/week-report.tsx
+index b5f5f03..266ea31 100755
+--- a/src/components/report/week-report.tsx
++++ b/src/components/report/week-report.tsx
+@@ -14,7 +14,6 @@ import { getWeekRange, getWeekStart } from '@/lib/week';
+ 
+ import { ReportHeader } from './report-header';
+ import { WeekBlock } from './week-block';
+-import { WeekdayRow } from './weekday-row';
+ import { WeeklyGoals } from './weekly-goals';
+ 
+ interface Props {
+@@ -49,6 +48,7 @@ export function WeekReport({ anchor, today, onChangeAnchor, toggle }: Props) {
+   return (
+     <View style={styles.screen}>
+       <ReportHeader
++        variant="week"
+         label={t('report.weekRange', { start: short(start), end: short(end) })}
+         prevLabel={t('report.prevWeek')}
+         nextLabel={t('report.nextWeek')}
+@@ -58,7 +58,6 @@ export function WeekReport({ anchor, today, onChangeAnchor, toggle }: Props) {
+         rates={view?.rates}
+         toggle={toggle}
+       />
+-      <WeekdayRow weekStart={weekStart} />
+ 
+       {data === undefined || view === undefined ? (
+         <View style={styles.center}>
+diff --git a/src/components/report/weekday-row.tsx b/src/components/report/weekday-row.tsx
+deleted file mode 100755
+index 9b4c5cc..0000000
+--- a/src/components/report/weekday-row.tsx
++++ /dev/null
+@@ -1,39 +0,0 @@
+-import { useTranslation } from 'react-i18next';
+-import { StyleSheet, View } from 'react-native';
+-import { Text, useTheme } from 'react-native-paper';
+-
+-import { Border, Size, Spacing } from '@/constants/theme';
+-import type { WeekStart } from '@/lib/types';
+-import { orderedWeekdays } from '@/lib/week';
+-
+-/** Weekday labels above the report grid, in week_start order, aligned with `WeekBlock` columns. */
+-export function WeekdayRow({ weekStart }: { weekStart: WeekStart }) {
+-  const { t } = useTranslation();
+-  const theme = useTheme();
+-  return (
+-    <View style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
+-      <View style={styles.nameSpacer} />
+-      {orderedWeekdays(weekStart).map((d) => (
+-        <Text
+-          key={d}
+-          variant="labelSmall"
+-          style={[styles.weekday, { color: theme.colors.onSurfaceVariant }]}
+-          accessibilityLabel={t(`weekdayLong.${d}`)}>
+-          {t(`weekday.${d}`)}
+-        </Text>
+-      ))}
+-    </View>
+-  );
+-}
+-
+-const styles = StyleSheet.create({
+-  row: {
+-    flexDirection: 'row',
+-    gap: Size.monthCellGap,
+-    paddingRight: Spacing.md,
+-    paddingVertical: Spacing.xs,
+-    borderBottomWidth: Border.width,
+-  },
+-  nameSpacer: { flex: 1, minWidth: Size.monthNameColumn, paddingLeft: Spacing.md },
+-  weekday: { width: Size.monthCell, textAlign: 'center' },
+-});
+diff --git a/src/components/settings/hour-picker-dialog.tsx b/src/components/settings/hour-picker-dialog.tsx
+index 0040193..48d609b 100755
+--- a/src/components/settings/hour-picker-dialog.tsx
++++ b/src/components/settings/hour-picker-dialog.tsx
+@@ -1,8 +1,20 @@
++import { useRef, useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+-import { ScrollView } from 'react-native';
+-import { Button, Dialog, Portal, RadioButton } from 'react-native-paper';
++import {
++  type NativeScrollEvent,
++  type NativeSyntheticEvent,
++  Pressable,
++  ScrollView,
++  StyleSheet,
++  View,
++} from 'react-native';
++import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
++
++import { Border, Size } from '@/constants/theme';
+ 
+ const HOURS = Array.from({ length: 24 }, (_, h) => h);
++const ROW = Size.pickerRow;
++const SIDE_ROWS = (Size.pickerRows - 1) / 2;
+ 
+ interface Props {
+   value: number;
+@@ -12,24 +24,71 @@ interface Props {
+   title?: string;
+ }
+ 
+-/** Pick an hour (0-23). Mount only while open. */
++/**
++ * Pick an hour (0-23) by scrolling a wheel: the row between the two rules is the selection,
++ * rows snap into place, and tapping a row scrolls it to the middle. OK confirms. Mount only
++ * while open.
++ */
+ export function HourPickerDialog({ value, onDismiss, onSelect, title }: Props) {
+   const { t } = useTranslation();
++  const theme = useTheme();
++  // Only `scrollTo` is needed from the ScrollView instance.
++  const scroll = useRef<{ scrollTo: (options: { y: number; animated: boolean }) => void } | null>(null);
++  const [selected, setSelected] = useState(value);
++
++  const indexAt = (e: NativeSyntheticEvent<NativeScrollEvent>) =>
++    Math.max(0, Math.min(HOURS.length - 1, Math.round(e.nativeEvent.contentOffset.y / ROW)));
++
+   return (
+     <Portal>
+       <Dialog visible onDismiss={onDismiss}>
+         <Dialog.Title>{title ?? t('settings.dayStartHour')}</Dialog.Title>
+-        <Dialog.ScrollArea>
+-          <ScrollView>
+-            <RadioButton.Group value={String(value)} onValueChange={(v) => onSelect(Number(v))}>
++        <Dialog.Content>
++          <View style={[styles.wheel, { height: ROW * Size.pickerRows }]}>
++            <ScrollView
++              ref={(instance) => {
++                scroll.current = instance;
++              }}
++              showsVerticalScrollIndicator={false}
++              snapToInterval={ROW}
++              decelerationRate="fast"
++              scrollEventThrottle={16}
++              onLayout={() => scroll.current?.scrollTo({ y: value * ROW, animated: false })}
++              onScroll={(e) => setSelected(indexAt(e))}
++              contentContainerStyle={{ paddingVertical: ROW * SIDE_ROWS }}>
+               {HOURS.map((h) => (
+-                <RadioButton.Item key={h} value={String(h)} label={formatHour(h, t)} />
++                <Pressable
++                  key={h}
++                  onPress={() => scroll.current?.scrollTo({ y: h * ROW, animated: true })}
++                  accessibilityRole="button"
++                  accessibilityLabel={formatHour(h, t)}
++                  accessibilityState={{ selected: h === selected }}
++                  style={styles.row}>
++                  <Text
++                    variant={h === selected ? 'titleLarge' : 'bodyLarge'}
++                    style={
++                      h === selected
++                        ? styles.selected
++                        : { color: theme.colors.onSurfaceVariant, opacity: Math.max(0.25, 1 - Math.abs(h - selected) * 0.3) }
++                    }>
++                    {formatHour(h, t)}
++                  </Text>
++                </Pressable>
+               ))}
+-            </RadioButton.Group>
+-          </ScrollView>
+-        </Dialog.ScrollArea>
++            </ScrollView>
++            {/* Selection band: two ink rules around the middle row. */}
++            <View
++              pointerEvents="none"
++              style={[
++                styles.band,
++                { top: ROW * SIDE_ROWS, height: ROW, borderColor: theme.colors.onSurface },
++              ]}
++            />
++          </View>
++        </Dialog.Content>
+         <Dialog.Actions>
+           <Button onPress={onDismiss}>{t('common.cancel')}</Button>
++          <Button onPress={() => onSelect(selected)}>{t('common.ok')}</Button>
+         </Dialog.Actions>
+       </Dialog>
+     </Portal>
+@@ -39,3 +98,16 @@ export function HourPickerDialog({ value, onDismiss, onSelect, title }: Props) {
+ export function formatHour(hour: number, t: ReturnType<typeof useTranslation>['t']): string {
+   return hour === 0 ? t('settings.midnight') : t('settings.hour', { hour });
+ }
++
++const styles = StyleSheet.create({
++  wheel: { overflow: 'hidden' },
++  row: { height: ROW, alignItems: 'center', justifyContent: 'center' },
++  selected: { fontWeight: '700' },
++  band: {
++    position: 'absolute',
++    left: 0,
++    right: 0,
++    borderTopWidth: Border.width,
++    borderBottomWidth: Border.width,
++  },
++});
+diff --git a/src/components/today/date-header.tsx b/src/components/today/date-header.tsx
+index 2efd2b0..e2ef846 100755
+--- a/src/components/today/date-header.tsx
++++ b/src/components/today/date-header.tsx
+@@ -55,10 +55,9 @@ const styles = StyleSheet.create({
+   container: {
+     flexDirection: 'row',
+     alignItems: 'center',
+-    paddingHorizontal: Spacing.sm,
+-    paddingVertical: Spacing.xs,
++    paddingHorizontal: Spacing.xs,
+     borderBottomWidth: Border.width,
+   },
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: Size.touch },
+-  iconButton: { width: Size.touch, height: Size.touch },
++  iconButton: { width: Size.touch, height: Size.touch, margin: 0 },
+ });
+diff --git a/src/components/today/habit-row.tsx b/src/components/today/habit-row.tsx
+index a7b59aa..ec7f912 100755
+--- a/src/components/today/habit-row.tsx
++++ b/src/components/today/habit-row.tsx
+@@ -14,9 +14,11 @@ interface Props {
+   onToggle: () => void;
+   onStep: (direction: 1 | -1) => void;
+   onEditValue: () => void;
++  /** Already formatted current streak (e.g. "12-day streak"); omitted when there is none. */
++  streak?: string;
+ }
+ 
+-export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
++export function HabitRow({ item, onToggle, onStep, onEditValue, streak }: Props) {
+   const { t } = useTranslation();
+   const theme = useTheme();
+   const { habit, state, week } = item;
+@@ -37,6 +39,12 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
+     </Text>
+   );
+ 
++  const streakText = streak ? (
++    <Text variant="labelSmall" style={secondary}>
++      {streak}
++    </Text>
++  ) : null;
++
+   const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
+ 
+   if (habit.type === 'check') {
+@@ -53,6 +61,7 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
+             {nameLine}
+             {weekLine}
+           </View>
++          {streakText}
+         </View>
+       </TouchableRipple>
+     );
+@@ -76,6 +85,7 @@ export function HabitRow({ item, onToggle, onStep, onEditValue }: Props) {
+         <CheckMark checked={done} color={ink} ratio={atMost ? undefined : q.ratio} />
+         <View style={styles.body}>
+           {nameLine}
++          {streakText}
+           {weekLine}
+           <ProgressBar ratio={q.ratio} color={barColor} />
+         </View>
+diff --git a/src/constants/theme.ts b/src/constants/theme.ts
+index 12a2873..82beee1 100755
+--- a/src/constants/theme.ts
++++ b/src/constants/theme.ts
+@@ -15,9 +15,9 @@ export const Spacing = {
+ } as const;
+ 
+ export const Radius = {
+-  /** Marks, bars, inputs: almost square. */
+-  sm: 2,
+-  md: 2,
++  /** Marks, bars, inputs: square (the design has no rounded corners). */
++  sm: 0,
++  md: 0,
+   pill: 999,
+ } as const;
+ 
+@@ -49,14 +49,18 @@ export const Size = {
+   pctColumn: 40,
+   /** Report grid: minimum habit-name column width, cell pitch (mark + gap), mark size, gap. */
+   monthNameColumn: 84,
+-  monthCell: 28,
++  monthCell: 26,
+   dayStateMark: 26,
+   monthCellGap: 2,
++  /** Monthly report: space between week blocks. */
++  weekBlockGap: 16,
++  /** Habits list: width of the little rate bar under the percentage. */
++  rateBarWidth: 52,
++  /** Hour picker wheel: row height and number of visible rows. */
++  pickerRow: 44,
++  pickerRows: 5,
+   /** Hatch (done cells): distance between the diagonal lines. */
+   hatchGap: 4,
+-  /** Monthly grid: per-day aggregate bar (max height and width). */
+-  dayBarHeight: 20,
+-  dayBarWidth: 5,
+   /** Habit detail: square calendar cell, bar-chart plot height and bar width. */
+   calendarCell: 42,
+   chartHeight: 120,
+diff --git a/src/hooks/use-habit-stats.ts b/src/hooks/use-habit-stats.ts
+new file mode 100644
+index 0000000..391bded
+--- /dev/null
++++ b/src/hooks/use-habit-stats.ts
+@@ -0,0 +1,42 @@
++import { useMemo } from 'react';
++
++import { listAllLogs } from '@/db/logs';
++import { getMonthOf, getMonthRange } from '@/lib/date';
++import { getRate, getStreaks, groupLogsByHabit, type Rate } from '@/lib/stats';
++import type { Habit } from '@/lib/types';
++
++import { useDbQuery } from './use-db-query';
++import { useLogicalToday } from './use-logical-today';
++import { useSettings } from './use-settings';
++
++export interface HabitStat {
++  /** Achievement over the current month (same rules as the habit detail "This month"). */
++  monthRate: Rate;
++  /** Consecutive successes as of today (days; weeks for weekly_count habits). */
++  currentStreak: number;
++}
++
++/**
++ * Per-habit figures for list rows (Home streak, Habits month rate), keyed by habit id.
++ * `undefined` while loading. Re-runs after any DB write, like every other `useDbQuery`.
++ */
++export function useHabitStats(habits: readonly Habit[] | undefined): Record<number, HabitStat> | undefined {
++  const logs = useDbQuery(listAllLogs).data;
++  const today = useLogicalToday();
++  const { weekStart } = useSettings().settings;
++
++  return useMemo(() => {
++    if (!habits || !logs) return undefined;
++    const byHabit = groupLogsByHabit(logs);
++    const { start, end } = getMonthRange(getMonthOf(today));
++    const out: Record<number, HabitStat> = {};
++    for (const h of habits) {
++      const values = byHabit[h.id] ?? {};
++      out[h.id] = {
++        monthRate: getRate(h, values, start, end, today, weekStart),
++        currentStreak: getStreaks(h, values, today, weekStart).current,
++      };
++    }
++    return out;
++  }, [habits, logs, today, weekStart]);
++}
+diff --git a/src/i18n/locales/en.ts b/src/i18n/locales/en.ts
+index 6d7d657..b6cd015 100755
+--- a/src/i18n/locales/en.ts
++++ b/src/i18n/locales/en.ts
+@@ -30,6 +30,12 @@ const en: Translation = {
+     unrecorded: 'Not logged',
+     weekProgress: 'This week {{done}}/{{target}}',
+     weekAchieved: 'Weekly goal met',
++    streakDays_one: '{{count}}-day streak',
++    streakDays_other: '{{count}}-day streak',
++    streakWeeks_one: '{{count}}-week streak',
++    streakWeeks_other: '{{count}}-week streak',
++    doneToday: 'done today',
++    doneThatDay: 'done',
+     increase: 'Increase',
+     decrease: 'Decrease',
+     enterValueTitle: 'Enter value',
+@@ -164,7 +170,8 @@ const en: Translation = {
+     emptyMonth: 'No habits in this month',
+     emptyWeek: 'No habits in this week',
+     cell: '{{date}} {{name}} {{state}}',
+-    dayAggregate: '{{date}}: {{done}} of {{scheduled}} done',
++    weekN: 'Week {{n}} · {{range}}',
++    doneCount: '{{done}} / {{scheduled}} done',
+     weeklyGoals: 'Times-per-week goals',
+     goalProgress: '{{done}}/{{target}} times',
+     goalA11y: '{{name}} {{done}} of {{target}} times, {{result}}',
+@@ -185,15 +192,17 @@ const en: Translation = {
+     unitDays_other: 'days',
+     unitWeeks_one: 'week',
+     unitWeeks_other: 'weeks',
+-    chart: 'Monthly completion',
+-    periodWeek: 'W',
+-    periodMonth: 'M',
+-    periodYear: 'Y',
+-    periodSoon: '{{period}} view (coming soon)',
++    chart: 'History',
++    periodWeek: 'Week',
++    periodMonth: 'Month',
++    periodYear: 'Year',
+     barA11y: '{{month}} completion {{pct}}',
+     barA11yInProgress: '{{month}} completion {{pct}}, in progress',
+-    calendar: 'Calendar',
+-    streaks: 'Top 3 streaks',
++    calendar: 'Calendar · {{month}}',
++    streaks: 'Streaks',
++    ongoing: 'Ongoing',
++    sortAsc: 'Sort streaks from shortest',
++    sortDesc: 'Sort streaks from longest',
+     noStreaks: 'No streaks yet',
+     streakDays_one: '{{count}} day',
+     streakDays_other: '{{count}} days',
+@@ -306,6 +315,8 @@ const en: Translation = {
+     month: 'MMMM yyyy',
+     short: 'MMM d',
+     monthShort: 'MMM',
++    monthYearShort: 'MMM yyyy',
++    compact: 'M.d',
+     time: 'h:mm a',
+   },
+ };
+diff --git a/src/i18n/locales/ko.ts b/src/i18n/locales/ko.ts
+index eb7e864..7564118 100755
+--- a/src/i18n/locales/ko.ts
++++ b/src/i18n/locales/ko.ts
+@@ -29,6 +29,12 @@ const ko = {
+     unrecorded: '미기록',
+     weekProgress: '이번 주 {{done}}/{{target}}',
+     weekAchieved: '이번 주 달성',
++    streakDays_one: '{{count}}일 연속',
++    streakDays_other: '{{count}}일 연속',
++    streakWeeks_one: '{{count}}주 연속',
++    streakWeeks_other: '{{count}}주 연속',
++    doneToday: '오늘 완료',
++    doneThatDay: '완료',
+     increase: '늘리기',
+     decrease: '줄이기',
+     enterValueTitle: '값 입력',
+@@ -163,7 +169,8 @@ const ko = {
+     emptyMonth: '이 달에 해당하는 습관이 없어요',
+     emptyWeek: '이 주에 해당하는 습관이 없어요',
+     cell: '{{date}} {{name}} {{state}}',
+-    dayAggregate: '{{date}} {{done}}/{{scheduled}} 달성',
++    weekN: '{{n}}주차 · {{range}}',
++    doneCount: '{{done}} / {{scheduled}} 완료',
+     weeklyGoals: '주 N회 목표',
+     goalProgress: '{{done}}/{{target}}회',
+     goalA11y: '{{name}} {{done}}/{{target}}회, {{result}}',
+@@ -184,15 +191,17 @@ const ko = {
+     unitDays_other: '일',
+     unitWeeks_one: '주',
+     unitWeeks_other: '주',
+-    chart: '월별 달성률',
++    chart: '기록',
+     periodWeek: '주',
+     periodMonth: '월',
+     periodYear: '년',
+-    periodSoon: '{{period}} 단위 (준비 중)',
+     barA11y: '{{month}} 달성률 {{pct}}',
+     barA11yInProgress: '{{month}} 달성률 {{pct}}, 진행 중',
+-    calendar: '캘린더',
+-    streaks: '연속 기록 Top 3',
++    calendar: '캘린더 · {{month}}',
++    streaks: '연속 기록',
++    ongoing: '진행 중',
++    sortAsc: '짧은 순으로 정렬',
++    sortDesc: '긴 순으로 정렬',
+     noStreaks: '아직 연속 기록이 없어요',
+     streakDays_one: '{{count}}일',
+     streakDays_other: '{{count}}일',
+@@ -305,6 +314,8 @@ const ko = {
+     month: 'yyyy년 M월',
+     short: 'M월 d일',
+     monthShort: 'M월',
++    monthYearShort: 'yyyy년 M월',
++    compact: 'M.d',
+     time: 'HH:mm',
+   },
+ };
+diff --git a/src/lib/__tests__/stats-test.ts b/src/lib/__tests__/stats-test.ts
+index c2c94fc..f98c1b9 100755
+--- a/src/lib/__tests__/stats-test.ts
++++ b/src/lib/__tests__/stats-test.ts
+@@ -5,7 +5,9 @@ import {
+   getDayAggregate,
+   getDayState,
+   getMonthHistory,
++  getPeriodHistory,
+   getRate,
++  getStreakRuns,
+   getStreaks,
+   getWeekResult,
+   groupLogsByHabit,
+@@ -403,6 +405,37 @@ describe('getMonthHistory', () => {
+   });
+ });
+ 
++describe('getStreakRuns / getPeriodHistory', () => {
++  it('getStreakRuns lists every run, longest first (ties: most recent first)', () => {
++    const v = done('2026-11-01', '2026-11-02', '2026-11-04', '2026-11-05', '2026-11-07', '2026-11-09', '2026-11-10');
++    expect(getStreakRuns(daily(), v, TODAY, 'sun').map((r) => [r.start, r.length])).toEqual([
++      ['2026-11-09', 2],
++      ['2026-11-04', 2],
++      ['2026-11-01', 2],
++      ['2026-11-07', 1],
++    ]);
++  });
++
++  it('getPeriodHistory: week / month / year buckets end at the period containing today', () => {
++    const v = done('2026-11-10', '2026-11-11');
++    const weeks = getPeriodHistory(daily(), v, 'week', TODAY, 'sun', 2);
++    expect(weeks.map((w) => [w.start, w.end, w.inProgress])).toEqual([
++      ['2026-11-01', '2026-11-07', false],
++      ['2026-11-08', '2026-11-14', true],
++    ]);
++    expect(weeks[1]).toMatchObject({ done: 2 });
++
++    const months = getPeriodHistory(daily(), v, 'month', TODAY, 'sun', 2);
++    expect(months.map((m) => m.start)).toEqual(['2026-10-01', '2026-11-01']);
++
++    const years = getPeriodHistory(daily(), v, 'year', TODAY, 'sun', 2);
++    expect(years.map((y) => [y.start, y.end, y.inProgress])).toEqual([
++      ['2025-01-01', '2025-12-31', false],
++      ['2026-01-01', '2026-12-31', true],
++    ]);
++  });
++});
++
+ describe('getDayAggregate', () => {
+   const habits = [
+     { id: 1, ...daily() }, // done
+diff --git a/src/lib/calendar.ts b/src/lib/calendar.ts
+index d66e4c9..47c0004 100755
+--- a/src/lib/calendar.ts
++++ b/src/lib/calendar.ts
+@@ -81,6 +81,14 @@ export function getReportRates(
+   };
+ }
+ 
++/**
++ * The single headline rate of a report: day-based habits when there are any, else the
++ * times-per-week habits (days and weeks are never added together).
++ */
++export function primaryRate(rates: ReportRates): Rate {
++  return rates.hasDaily ? rates.daily : rates.weekly;
++}
++
+ export interface WeeklyGoal<H extends HabitWithId = HabitWithId> {
+   habit: H;
+   completedDays: number;
+diff --git a/src/lib/stats.ts b/src/lib/stats.ts
+index 8ec49e5..6d3915c 100755
+--- a/src/lib/stats.ts
++++ b/src/lib/stats.ts
+@@ -209,12 +209,12 @@ export interface Streaks {
+  * `current` is the run that is still alive as of today (0 if the latest resolved day/week failed).
+  * `top3` is sorted by length, then by recency.
+  */
+-export function getStreaks(
++function computeStreaks(
+   habit: HabitRule,
+   values: ValuesByDate,
+   today: ISODate,
+   weekStart: WeekStart,
+-): Streaks {
++): { current: number; sorted: StreakRun[] } {
+   const last =
+     habit.archivedAt !== null && compareISODate(addDays(habit.archivedAt, -1), today) < 0
+       ? addDays(habit.archivedAt, -1)
+@@ -251,9 +251,29 @@ export function getStreaks(
+   const sorted = [...runs].sort(
+     (a, b) => b.length - a.length || compareISODate(b.end, a.end),
+   );
++  return { current, sorted };
++}
++
++export function getStreaks(
++  habit: HabitRule,
++  values: ValuesByDate,
++  today: ISODate,
++  weekStart: WeekStart,
++): Streaks {
++  const { current, sorted } = computeStreaks(habit, values, today, weekStart);
+   return { current, best: sorted[0]?.length ?? 0, top3: sorted.slice(0, 3) };
+ }
+ 
++/** Every streak run of the habit, longest first (ties: most recent first). Same rules as `getStreaks`. */
++export function getStreakRuns(
++  habit: HabitRule,
++  values: ValuesByDate,
++  today: ISODate,
++  weekStart: WeekStart,
++): StreakRun[] {
++  return computeStreaks(habit, values, today, weekStart).sorted;
++}
++
+ // ---------------------------------------------------------------------------
+ // Month history / day aggregate
+ // ---------------------------------------------------------------------------
+@@ -288,6 +308,47 @@ export function getMonthHistory(
+   });
+ }
+ 
++export type HistoryPeriod = 'week' | 'month' | 'year';
++
++export interface PeriodStat extends Rate {
++  /** First day of the period (unique per bar). */
++  start: ISODate;
++  end: ISODate;
++  /** True for the period containing `today` (still accumulating). */
++  inProgress: boolean;
++}
++
++/**
++ * Achievement per week / month / year for the `n` periods ending at the one that contains
++ * `today`, oldest first. Same rules as `getRate` (weekly_count: unit = weeks).
++ */
++export function getPeriodHistory(
++  habit: HabitRule,
++  values: ValuesByDate,
++  period: HistoryPeriod,
++  today: ISODate,
++  weekStart: WeekStart,
++  n = 6,
++): PeriodStat[] {
++  return Array.from({ length: n }, (_, i) => {
++    const back = n - 1 - i;
++    let start: ISODate;
++    let end: ISODate;
++    if (period === 'week') {
++      start = addDays(getWeekStart(today, weekStart), -7 * back);
++      end = addDays(start, 6);
++    } else if (period === 'month') {
++      ({ start, end } = getMonthRange(addMonths(getMonthOf(today), -back)));
++    } else {
++      const year = Number(today.slice(0, 4)) - back;
++      start = `${year}-01-01`;
++      end = `${year}-12-31`;
++    }
++    const inProgress = compareISODate(start, today) <= 0 && compareISODate(today, end) <= 0;
++    return { start, end, inProgress, ...getRate(habit, values, start, end, today, weekStart) };
++  });
++}
++
+ /**
+  * Done/scheduled across habits on one date (for the monthly view's per-day bar).
+  * `scheduled` counts every habit whose state is done, partial, missed or today_pending

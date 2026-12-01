@@ -1,5 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { serializeAutoRule } from '@/lib/auto-rule';
 import type { Habit, ISODate } from '@/lib/types';
 import type { HabitInput } from '@/lib/validation';
 
@@ -15,6 +16,12 @@ export async function listHabits(
   const rows = await db.getAllAsync<HabitRow>(
     `SELECT * FROM habits WHERE archived_at IS ${archived ? 'NOT NULL' : 'NULL'} ${ORDER}`,
   );
+  return rows.map(rowToHabit);
+}
+
+/** Every habit, archived or not (for CSV export). */
+export async function listAllHabits(db: SQLiteDatabase): Promise<Habit[]> {
+  const rows = await db.getAllAsync<HabitRow>(`SELECT * FROM habits ${ORDER}`);
   return rows.map(rowToHabit);
 }
 
@@ -66,6 +73,7 @@ function inputParams(input: HabitInput) {
     serializeDaysOfWeek(input.daysOfWeek),
     input.timesPerWeek,
     input.startDate,
+    serializeAutoRule(input.autoRule),
   ] as const;
 }
 
@@ -73,9 +81,9 @@ export async function createHabit(db: SQLiteDatabase, input: HabitInput): Promis
   const result = await db.runAsync(
     `INSERT INTO habits (
        name, category_id, color, type, goal_value, unit, goal_direction,
-       recurrence_type, recurrence_interval, days_of_week, times_per_week, start_date,
+       recurrence_type, recurrence_interval, days_of_week, times_per_week, start_date, auto_rule,
        sort_order, created_at
-     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
        (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM habits), ?)`,
     ...inputParams(input),
     Date.now(),
@@ -93,7 +101,7 @@ export async function updateHabit(
     `UPDATE habits SET
        name = ?, category_id = ?, color = ?, type = ?, goal_value = ?, unit = ?,
        goal_direction = ?, recurrence_type = ?, recurrence_interval = ?, days_of_week = ?,
-       times_per_week = ?, start_date = ?
+       times_per_week = ?, start_date = ?, auto_rule = ?
      WHERE id = ?`,
     ...inputParams(input),
     id,

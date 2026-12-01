@@ -2,21 +2,17 @@ import { type ErrorBoundaryProps, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Button, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 
-import { Spacing } from '@/constants/theme';
+import { Spacing, Weight } from '@/constants/theme';
 import { initDatabase } from '@/db/migrations';
 import i18n from '@/i18n';
-import { SettingsProvider } from '@/hooks/use-settings';
-import {
-  navigationDarkTheme,
-  navigationLightTheme,
-  paperDarkTheme,
-  paperLightTheme,
-} from '@/theme';
+import { AppServices } from '@/components/app-services';
+import { SettingsProvider, useSettings } from '@/hooks/use-settings';
+import { createAppTheme } from '@/theme';
 
 // Keep the native splash up until the DB and settings are ready (see SettingsProvider).
 SplashScreen.preventAutoHideAsync();
@@ -36,23 +32,37 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   );
 }
 
-export default function RootLayout() {
-  const dark = useColorScheme() === 'dark';
+/** The navigator, themed from the system setting and the user's chosen colors. */
+function ThemedStack() {
+  const systemDark = useColorScheme() === 'dark';
+  const { accentColor, backgroundColor } = useSettings().settings;
+  const theme = useMemo(
+    () => createAppTheme({ accent: accentColor, background: backgroundColor, systemDark }),
+    [accentColor, backgroundColor, systemDark],
+  );
 
+  return (
+    <PaperProvider theme={theme.paper}>
+      <ThemeProvider value={theme.navigation}>
+        {/* A custom background can be dark while the system is light, so don't use "auto". */}
+        <StatusBar style={theme.paper.dark ? 'light' : 'dark'} />
+        <Stack>
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen name="habit/new" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="habit/[id]/edit" options={{ presentation: 'modal' }} />
+        </Stack>
+      </ThemeProvider>
+    </PaperProvider>
+  );
+}
+
+export default function RootLayout() {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SQLiteProvider databaseName="habit-tracker.db" onInit={initDatabase}>
         <SettingsProvider>
-          <PaperProvider theme={dark ? paperDarkTheme : paperLightTheme}>
-            <ThemeProvider value={dark ? navigationDarkTheme : navigationLightTheme}>
-              <StatusBar style="auto" />
-              <Stack>
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-                <Stack.Screen name="habit/new" options={{ presentation: 'modal' }} />
-                <Stack.Screen name="habit/[id]/edit" options={{ presentation: 'modal' }} />
-              </Stack>
-            </ThemeProvider>
-          </PaperProvider>
+          <AppServices />
+          <ThemedStack />
         </SettingsProvider>
       </SQLiteProvider>
     </GestureHandlerRootView>
@@ -62,5 +72,5 @@ export default function RootLayout() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   error: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.lg },
-  errorTitle: { fontWeight: '700' },
+  errorTitle: { fontWeight: Weight.bold },
 });

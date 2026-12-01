@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, TouchableRipple, useTheme } from 'react-native-paper';
 
-import { Border, Opacity, Size, Spacing } from '@/constants/theme';
+import { Border, Opacity, Size, Spacing, Type } from '@/constants/theme';
 import type { Habit } from '@/lib/types';
 
 interface Props {
@@ -63,8 +63,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: Border.width,
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
-  body: { flex: 1, gap: Spacing.xs / 2 },
+  body: { flex: 1, gap: Spacing.hair },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: { flexShrink: 1 },
-  emoji: { fontSize: 16, lineHeight: 20 },
+  emoji: { fontSize: Type.name.size, lineHeight: Type.name.line },
 });

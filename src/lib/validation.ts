@@ -1,3 +1,4 @@
+import { type AutoRule, validateWakeScreenRule } from './auto-rule';
 import { isValidHexColor } from './colors';
 import { isValidISODate } from './date';
 import type {
@@ -23,6 +24,8 @@ export interface HabitDraft {
   categoryId: number | null;
   color: string;
   startDate: ISODate;
+  /** Auto-check rule; only kept for check habits. */
+  autoRule: AutoRule | null;
 }
 
 /** Normalized values ready to be written to the DB. */
@@ -39,6 +42,7 @@ export interface HabitInput {
   categoryId: number | null;
   color: string;
   startDate: ISODate;
+  autoRule: AutoRule | null;
 }
 
 /** i18n keys under `validation.*`. */
@@ -48,10 +52,14 @@ export type HabitFieldError =
   | 'daysRequired'
   | 'timesPerWeekRange'
   | 'colorInvalid'
-  | 'startDateInvalid';
+  | 'startDateInvalid'
+  | 'autoRuleInvalid';
 
 export type HabitDraftErrors = Partial<
-  Record<'name' | 'goalValue' | 'daysOfWeek' | 'timesPerWeek' | 'color' | 'startDate', HabitFieldError>
+  Record<
+    'name' | 'goalValue' | 'daysOfWeek' | 'timesPerWeek' | 'color' | 'startDate' | 'autoRule',
+    HabitFieldError
+  >
 >;
 
 export const MAX_NAME_LENGTH = 50;
@@ -90,6 +98,11 @@ export function validateHabitDraft(draft: HabitDraft): HabitDraftErrors {
   if (!isValidHexColor(draft.color)) errors.color = 'colorInvalid';
   if (!isValidISODate(draft.startDate)) errors.startDate = 'startDateInvalid';
 
+  // Only check habits keep a rule (normalize drops it otherwise), so only validate it there.
+  if (draft.type === 'check' && draft.autoRule && validateWakeScreenRule(draft.autoRule).length > 0) {
+    errors.autoRule = 'autoRuleInvalid';
+  }
+
   return errors;
 }
 
@@ -119,6 +132,7 @@ export function normalizeHabitDraft(draft: HabitDraft): HabitInput {
     categoryId: draft.categoryId,
     color: draft.color.toUpperCase(),
     startDate: draft.startDate,
+    autoRule: isCheck ? draft.autoRule : null,
   };
 }
 

@@ -1,41 +1,71 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
+import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Icon, Menu, Text, useTheme } from 'react-native-paper';
 
 import { CategoryDialog } from '@/components/common/category-dialog';
+import { FieldBox } from '@/components/common/field-box';
+import { Border, Size, Spacing } from '@/constants/theme';
 import { createCategory } from '@/db/categories';
 import { useCategories } from '@/hooks/use-habits';
-
-import { ChoiceChips } from './choice-chips';
-
-const NEW = 'new' as const;
 
 interface Props {
   value: number | null;
   onChange: (categoryId: number | null) => void;
 }
 
-/** "None" + existing categories + "New category" (created inline and selected). */
+/** Dropdown ("None" + existing categories) and a "+ New category" link (created inline and selected). */
 export function CategoryField({ value, onChange }: Props) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const db = useSQLiteContext();
   const categories = useCategories() ?? [];
   const [creating, setCreating] = useState(false);
+  const [open, setOpen] = useState(false);
 
-  const options = [
-    { value: null, label: t('habitForm.noCategory') },
-    ...categories.map((c) => ({ value: c.id, label: c.emoji ? `${c.emoji} ${c.name}` : c.name })),
-    { value: NEW, label: `+ ${t('habitForm.newCategory')}` },
-  ];
+  const nameOf = (c: { emoji: string | null; name: string }) => (c.emoji ? `${c.emoji} ${c.name}` : c.name);
+  const selected = categories.find((c) => c.id === value);
+  const pick = (id: number | null) => {
+    setOpen(false);
+    onChange(id);
+  };
 
   return (
-    <>
-      <ChoiceChips<number | null | typeof NEW>
-        options={options}
-        isSelected={(v) => v === value}
-        onPress={(v) => (v === NEW ? setCreating(true) : onChange(v))}
-      />
+    <View style={styles.wrap}>
+      <Menu
+        visible={open}
+        onDismiss={() => setOpen(false)}
+        anchorPosition="bottom"
+        contentStyle={{ borderWidth: Border.width, borderColor: theme.colors.outline }}
+        anchor={
+          <FieldBox
+            label={selected ? nameOf(selected) : t('habitForm.noCategory')}
+            icon="chevron-down"
+            onPress={() => setOpen(true)}
+            accessibilityLabel={`${t('habitForm.category')} ${selected ? nameOf(selected) : t('habitForm.noCategory')}`}
+          />
+        }>
+        <Menu.Item
+          title={t('habitForm.noCategory')}
+          trailingIcon={value === null ? 'check' : undefined}
+          onPress={() => pick(null)}
+        />
+        {categories.map((c) => (
+          <Menu.Item
+            key={c.id}
+            title={nameOf(c)}
+            trailingIcon={c.id === value ? 'check' : undefined}
+            onPress={() => pick(c.id)}
+          />
+        ))}
+      </Menu>
+
+      <Pressable onPress={() => setCreating(true)} accessibilityRole="button" style={styles.newRow}>
+        <Icon source="plus" size={Size.checkMark * 0.75} color={theme.colors.onSurface} />
+        <Text variant="bodyMedium">{t('habitForm.newCategory')}</Text>
+      </Pressable>
+
       {creating ? (
         <CategoryDialog
           title={t('habitForm.newCategory')}
@@ -51,6 +81,11 @@ export function CategoryField({ value, onChange }: Props) {
           }}
         />
       ) : null}
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  wrap: { gap: Spacing.xs },
+  newRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.xs, minHeight: Size.touch - Spacing.sm },
+});

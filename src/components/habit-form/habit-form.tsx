@@ -1,10 +1,10 @@
-import { Stack } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, TextInput, useTheme } from 'react-native-paper';
+import { Button, IconButton, TextInput, useTheme } from 'react-native-paper';
 
-import { Spacing } from '@/constants/theme';
+import { Border, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import type { GoalDirection, HabitType, IsoWeekday, RecurrenceType } from '@/lib/types';
 import {
@@ -18,9 +18,11 @@ import {
 } from '@/lib/validation';
 import { orderedWeekdays } from '@/lib/week';
 
+import { AutoCheckField } from './auto-check-field';
 import { CategoryField } from './category-field';
 import { ChoiceChips } from './choice-chips';
 import { FormSection } from '@/components/common/form-section';
+import { MonoSegmented } from '@/components/common/mono-segmented';
 import { StartDateField } from './start-date-field';
 
 interface Props {
@@ -77,41 +79,40 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
       <Stack.Screen
         options={{
           title,
-          headerRight: () => (
-            <Button onPress={save} disabled={saving}>
-              {t('common.save')}
-            </Button>
+          headerLeft: () => (
+            <IconButton icon="close" accessibilityLabel={t('common.cancel')} onPress={() => router.back()} />
           ),
         }}
       />
+      <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
       <ScrollView
-        style={{ backgroundColor: theme.colors.background }}
+        style={styles.screen}
         contentContainerStyle={styles.content}
         keyboardShouldPersistTaps="handled">
         {/* Name */}
-        <View>
+        <FormSection label={t('habitForm.name')} error={errorText(errors.name)}>
           <TextInput
             mode="outlined"
-            label={t('habitForm.name')}
+            dense
             placeholder={t('habitForm.namePlaceholder')}
+            accessibilityLabel={t('habitForm.name')}
             value={draft.name}
             onChangeText={(v) => set('name', v)}
             maxLength={MAX_NAME_LENGTH}
             error={!!errorText(errors.name)}
+            outlineColor={theme.colors.outline}
+            activeOutlineColor={theme.colors.onSurface}
           />
-          <HelperText type="error" visible={!!errorText(errors.name)}>
-            {errorText(errors.name)}
-          </HelperText>
-        </View>
+        </FormSection>
 
         {/* Type */}
         <FormSection label={t('habitForm.type')}>
-          <SegmentedButtons<HabitType>
+          <MonoSegmented<HabitType>
             value={draft.type}
             onValueChange={(v) => set('type', v)}
-            buttons={[
-              { value: 'check', label: t('habitForm.typeCheck'), icon: 'check' },
-              { value: 'quantity', label: t('habitForm.typeQuantity'), icon: 'counter' },
+            options={[
+              { value: 'check', label: t('habitForm.typeCheck') },
+              { value: 'quantity', label: t('habitForm.typeQuantity') },
             ]}
           />
         </FormSection>
@@ -122,29 +123,35 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
               <View style={styles.inline}>
                 <TextInput
                   mode="outlined"
-                  label={t('habitForm.goalValue')}
+                  dense
+                  accessibilityLabel={t('habitForm.goalValue')}
                   value={draft.goalValueText}
                   onChangeText={(v) => set('goalValueText', v)}
                   inputMode="decimal"
                   error={!!errorText(errors.goalValue)}
+                  outlineColor={theme.colors.outline}
+                  activeOutlineColor={theme.colors.onSurface}
                   style={styles.flex}
                 />
                 <TextInput
                   mode="outlined"
-                  label={t('habitForm.unit')}
-                  placeholder={t('habitForm.unitPlaceholder')}
+                  dense
+                  accessibilityLabel={t('habitForm.unit')}
+                  placeholder={t('habitForm.unit')}
                   value={draft.unit}
                   onChangeText={(v) => set('unit', v)}
                   maxLength={10}
+                  outlineColor={theme.colors.outline}
+                  activeOutlineColor={theme.colors.onSurface}
                   style={styles.flex}
                 />
               </View>
             </FormSection>
             <FormSection label={t('habitForm.direction')}>
-              <SegmentedButtons<GoalDirection>
+              <MonoSegmented<GoalDirection>
                 value={draft.goalDirection}
                 onValueChange={(v) => set('goalDirection', v)}
-                buttons={[
+                options={[
                   { value: 'at_least', label: t('habitForm.atLeast') },
                   { value: 'at_most', label: t('habitForm.atMost') },
                 ]}
@@ -157,10 +164,10 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
         <FormSection
           label={t('habitForm.recurrence')}
           error={errorText(errors.daysOfWeek) ?? errorText(errors.timesPerWeek)}>
-          <SegmentedButtons<RecurrenceType>
+          <MonoSegmented<RecurrenceType>
             value={draft.recurrenceType}
             onValueChange={(v) => set('recurrenceType', v)}
-            buttons={[
+            options={[
               { value: 'daily', label: t('habitForm.daily') },
               { value: 'weekdays', label: t('habitForm.weekdays') },
               { value: 'weekly_count', label: t('habitForm.weeklyCount') },
@@ -176,11 +183,12 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
                 }))}
                 isSelected={(d) => draft.daysOfWeek.includes(d)}
                 onPress={toggleDay}
+                fill
               />
-              <SegmentedButtons<'1' | '2'>
+              <MonoSegmented<'1' | '2'>
                 value={String(draft.recurrenceInterval) as '1' | '2'}
                 onValueChange={(v) => set('recurrenceInterval', v === '2' ? 2 : 1)}
-                buttons={[
+                options={[
                   { value: '1', label: t('habitForm.everyWeek') },
                   { value: '2', label: t('habitForm.everyOtherWeek') },
                 ]}
@@ -196,6 +204,7 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
               }))}
               isSelected={(n) => draft.timesPerWeek === n}
               onPress={(n) => set('timesPerWeek', n)}
+              fill
             />
           ) : null}
         </FormSection>
@@ -208,14 +217,29 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
           <StartDateField value={draft.startDate} onChange={(d) => set('startDate', d)} />
         </FormSection>
 
+        {/* Auto check: check habits only (normalize drops the rule for quantity habits). */}
+        {draft.type === 'check' ? (
+          <FormSection label={t('habitForm.autoCheck')} error={errorText(errors.autoRule)}>
+            <AutoCheckField value={draft.autoRule} onChange={(rule) => set('autoRule', rule)} />
+          </FormSection>
+        ) : null}
+
         {footer}
       </ScrollView>
+      <View style={[styles.actions, { borderTopColor: theme.colors.outlineVariant }]}>
+        <Button mode="contained" onPress={save} disabled={saving}>
+          {t('common.save')}
+        </Button>
+      </View>
+      </View>
     </>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   content: { padding: Spacing.md, gap: Spacing.lg, paddingBottom: Spacing.xl },
+  actions: { padding: Spacing.md, borderTopWidth: Border.width },
   inline: { flexDirection: 'row', gap: Spacing.sm },
   flex: { flex: 1 },
 });

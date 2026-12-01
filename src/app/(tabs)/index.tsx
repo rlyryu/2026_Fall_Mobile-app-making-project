@@ -1,14 +1,17 @@
 import { useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, AppState, SectionList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { ProgressBar } from '@/components/common/progress-bar';
 import { DateHeader } from '@/components/today/date-header';
 import { HabitRow } from '@/components/today/habit-row';
 import { QuantityDialog } from '@/components/today/quantity-dialog';
-import { Spacing } from '@/constants/theme';
+import { Border, Spacing } from '@/constants/theme';
+import { useHabitStats } from '@/hooks/use-habit-stats';
 import { useLogActions } from '@/hooks/use-log-actions';
 import { useLogicalToday } from '@/hooks/use-logical-today';
 import { useTodaySections } from '@/hooks/use-today-sections';
@@ -21,6 +24,7 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const today = useLogicalToday();
+  const insets = useSafeAreaInsets();
 
   // A past day picked with ‹ ›. null = today. It is reset whenever the user leaves this tab
   // or the app goes to the background, so Home always reopens on today.
@@ -36,13 +40,18 @@ export default function HomeScreen() {
   }, []);
 
   const sections = useTodaySections(date, today);
+  // Flat list (no category grouping), in the same order the sections would have.
+  const items = useMemo(() => sections?.flatMap((s) => s.data), [sections]);
+  const habits = useMemo(() => items?.map((i) => i.habit), [items]);
+  const stats = useHabitStats(habits);
+  const doneCount = items?.filter((i) => i.state === 'done').length ?? 0;
   const actions = useLogActions(date);
   const [editing, setEditing] = useState<TodayItem | null>(null);
 
   const goTo = (target: ISODate) => setSelected(target === today ? null : target);
 
   return (
-    <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>
+    <View style={[styles.screen, { backgroundColor: theme.colors.background, paddingTop: insets.top }]}>
       <DateHeader
         date={date}
         today={today}
@@ -51,35 +60,49 @@ export default function HomeScreen() {
         onToday={() => goTo(today)}
       />
 
-      {sections === undefined ? (
+      {items === undefined ? (
         <View style={styles.center}>
           <ActivityIndicator accessibilityLabel={t('common.loading')} />
         </View>
       ) : (
-        <SectionList
-          sections={sections}
-          keyExtractor={(item) => String(item.habit.id)}
-          contentContainerStyle={sections.length === 0 ? styles.emptyContent : styles.listContent}
-          stickySectionHeadersEnabled={false}
-          renderSectionHeader={({ section }) => (
-            <Text
-              variant="labelLarge"
-              style={[styles.sectionHeader, { color: theme.colors.onSurfaceVariant }]}>
-              {section.title ?? t('habits.uncategorized')}
-            </Text>
-          )}
-          renderItem={({ item }) => (
-            <HabitRow
-              item={item}
-              onToggle={() => void actions.toggleCheck(item)}
-              onStep={(direction) => void actions.step(item, direction)}
-              onEditValue={() => setEditing(item)}
-            />
-          )}
-          ListEmptyComponent={
-            <EmptyState title={t('today.empty')} hint={t('today.emptyHint')} icon="calendar-blank-outline" />
-          }
-        />
+        <>
+          <FlatList
+            data={items}
+            keyExtractor={(item) => String(item.habit.id)}
+            style={styles.list}
+            contentContainerStyle={items.length === 0 ? styles.emptyContent : undefined}
+            renderItem={({ item }) => {
+              const current = stats?.[item.habit.id]?.currentStreak ?? 0;
+              const weekly = item.habit.recurrenceType === 'weekly_count';
+              return (
+                <HabitRow
+                  item={item}
+                  streak={current > 0 ? t(weekly ? 'today.streakWeeks' : 'today.streakDays', { count: current }) : undefined}
+                  onToggle={() => void actions.toggleCheck(item)}
+                  onStep={(direction) => void actions.step(item, direction)}
+                  onEditValue={() => setEditing(item)}
+                />
+              );
+            }}
+            ListEmptyComponent={
+              <EmptyState title={t('today.empty')} hint={t('today.emptyHint')} icon="calendar-blank-outline" />
+            }
+          />
+          {items.length > 0 ? (
+            <View
+              accessible
+              accessibilityLabel={`${doneCount} / ${items.length} ${t(date === today ? 'today.doneToday' : 'today.doneThatDay')}`}
+              style={[styles.summary, { borderTopColor: theme.colors.outlineVariant }]}>
+              <View style={styles.summaryCount}>
+                <Text variant="headlineSmall">{`${doneCount} / ${items.length}`}</Text>
+                <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+                  {t(date === today ? 'today.doneToday' : 'today.doneThatDay')}
+                </Text>
+              </View>
+              <ProgressBar ratio={items.length > 0 ? doneCount / items.length : 0} color={theme.colors.onSurface} />
+            </View>
+          ) : null}
+        </>
       )}
 
       {editing ? (
@@ -104,11 +127,14 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  listContent: { paddingBottom: Spacing.lg },
+  list: { flex: 1 },
   emptyContent: { flexGrow: 1 },
-  sectionHeader: {
+  summary: {
     paddingHorizontal: Spacing.md,
-    paddingTop: Spacing.md,
-    paddingBottom: Spacing.xs,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.md,
+    gap: Spacing.sm,
+    borderTopWidth: Border.width,
   },
+  summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
 });

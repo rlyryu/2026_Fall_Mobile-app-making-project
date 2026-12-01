@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Border, Size, Spacing } from '@/constants/theme';
+import { Size, Spacing } from '@/constants/theme';
 
 export interface StreakItem {
   key: string;
@@ -18,7 +18,7 @@ interface Props {
   items: readonly StreakItem[];
 }
 
-/** Top streaks: date range, a thin proportional line, and the length. */
+/** Streaks: date range, a thin proportional line, and the length. No lines between rows. */
 export function StreakList({ items }: Props) {
   const theme = useTheme();
   return (
@@ -28,12 +28,12 @@ export function StreakList({ items }: Props) {
           key={it.key}
           accessible
           accessibilityLabel={`${it.rangeLabel}, ${it.lengthLabel}`}
-          style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
+          style={styles.row}>
           <View style={styles.body}>
             <Text variant="bodySmall">{it.rangeLabel}</Text>
             <ProgressBar ratio={it.ratio} color={theme.colors.onSurface} />
           </View>
-          <Text variant="titleSmall" style={styles.length}>
+          <Text variant="titleMedium" style={styles.length}>
             {it.lengthLabel}
           </Text>
         </View>
@@ -49,8 +49,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.md,
-    borderBottomWidth: Border.width,
   },
-  body: { flex: 1, gap: Spacing.sm - 2 },
-  length: { minWidth: Size.touch - Spacing.sm, textAlign: 'right', fontWeight: '700' },
+  body: { flex: 1, gap: Spacing.tight },
+  length: { minWidth: Size.touch - Spacing.sm, textAlign: 'right' },
 });

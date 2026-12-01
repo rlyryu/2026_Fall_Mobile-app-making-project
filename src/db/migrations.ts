@@ -72,6 +72,13 @@ CREATE TABLE settings (
 ALTER TABLE categories ADD COLUMN emoji TEXT;
 `,
   },
+  {
+    // Auto-check rule (JSON, see src/lib/auto-rule.ts). NULL = manual habit.
+    version: 3,
+    sql: `
+ALTER TABLE habits ADD COLUMN auto_rule TEXT;
+`,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

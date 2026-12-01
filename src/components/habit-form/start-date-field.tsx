@@ -1,11 +1,13 @@
-import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { format } from 'date-fns';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
-import { Button } from 'react-native-paper';
+import { Keyboard } from 'react-native';
 
+import { DatePickerDialog } from '@/components/common/date-picker-dialog';
+import { FieldBox } from '@/components/common/field-box';
+import { useLogicalToday } from '@/hooks/use-logical-today';
 import { useSettings } from '@/hooks/use-settings';
-import { formatISODate, parseISODate } from '@/lib/date';
+import { parseISODate } from '@/lib/date';
 import type { ISODate } from '@/lib/types';
 
 interface Props {
@@ -13,36 +15,37 @@ interface Props {
   onChange: (date: ISODate) => void;
 }
 
-/**
- * Opens the native Android date dialog. The picked `Date` is read back through its *local*
- * calendar fields (formatISODate), so no UTC shift can occur.
- */
+/** Shows the start date and opens the app's own calendar dialog to change it. */
 export function StartDateField({ value, onChange }: Props) {
   const { t } = useTranslation();
   const { dateLocale } = useSettings();
+  const today = useLogicalToday();
+  const [open, setOpen] = useState(false);
 
-  const open = () =>
-    DateTimePickerAndroid.open({
-      value: parseISODate(value),
-      mode: 'date',
-      onChange: (event, date) => {
-        if (event.type === 'set' && date) onChange(formatISODate(date));
-      },
-    });
-
+  const text = format(parseISODate(value), t('dateFormat.full'), { locale: dateLocale });
   return (
-    <View style={styles.row}>
-      <Button
-        mode="outlined"
-        icon="calendar"
-        onPress={open}
-        accessibilityLabel={`${t('habitForm.startDate')} ${format(parseISODate(value), t('dateFormat.full'), { locale: dateLocale })}`}>
-        {format(parseISODate(value), t('dateFormat.full'), { locale: dateLocale })}
-      </Button>
-    </View>
+    <>
+      <FieldBox
+        label={value === today ? `${text} (${t('today.todayBadge')})` : text}
+        icon="calendar-blank-outline"
+        onPress={() => {
+          // The keyboard would otherwise stay up over the dialog.
+          Keyboard.dismiss();
+          setOpen(true);
+        }}
+        accessibilityLabel={`${t('habitForm.startDate')} ${text}`}
+      />
+      {open ? (
+        <DatePickerDialog
+          value={value}
+          today={today}
+          onDismiss={() => setOpen(false)}
+          onSelect={(date) => {
+            setOpen(false);
+            onChange(date);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: 'row' },
-});

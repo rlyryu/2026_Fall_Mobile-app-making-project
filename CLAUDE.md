@@ -33,6 +33,10 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
 | `src/db/` | SQLite schema/migrations, row mappers, query functions (one file per table) |
 | `src/hooks/` | `useDbQuery`, `useSettings` (context), `useLogicalToday`, data hooks, write hooks |
 | `src/components/` | `common/` (incl. `DayStateMark`, the one visual for a `DayState`), `today/` (Home), `report/`, `habit-detail/` (display-only: data comes in as props), `habits/`, `habit-form/`, `settings/` |
+| `src/integrations/` | Auto-check data sources (sleep, screen events): interface, simulated modules, adapters, runner |
+| `src/notifications/` | Local notifications (channels, permission, reminders, auto-check notice) |
+| `src/export/` | Write a CSV to the cache directory and open the share sheet |
+| `docs/` | `auto-check-native.md`: how to swap the simulated sources for the real modules |
 | `src/i18n/` | i18next setup and `locales/ko.ts` and `en.ts` |
 | `src/constants/theme.ts` | Design tokens (spacing, radius, line width, sizes) |
 | `src/constants/tabs.ts` | Bottom tab list. To add a tab, add one entry here plus a route file |
@@ -67,6 +71,19 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
   - Rates, streaks and month history are in `stats.ts` too.
 - **`at_most`:** no log means "unrecorded" and is never success. A value of 0 is a real record and is kept.
 - **`at_least` and check:** 0 means the same as nothing recorded, so writing 0 deletes the log.
+  - Exception: unchecking a habit that has an auto rule writes a **manual 0**, so the auto check never
+    re-checks a day the user unchecked by hand.
+- **Auto checks** (`habits.auto_rule` JSON, check habits only; `src/lib/auto-rule.ts`, `wake-screen.ts`,
+  `auto-check.ts`):
+  - Evaluated for yesterday and today on launch and on every return to the foreground
+    (`src/integrations/run-auto-checks.ts`). Only success is written, as `source = 'auto'` via `setAutoLog`.
+  - Any existing log for that day (manual or auto) is final. `setAutoLog` never overwrites a manual row.
+  - Sleep and screen data never leave the device: no network calls, no logging.
+  - Device sources live behind `src/integrations/` (`getIntegrations()`). **Class version:** always the
+    simulated sources (`src/integrations/simulated/`): fake Health Connect + fake usage events that return the
+    real modules' shapes and go through the same adapters (`native-shapes.ts`). Status is `ready` with
+    `simulated: true`, and the `auto-check` screen shows a demo panel. Swapping in the real modules:
+    `docs/auto-check-native.md`. Never import a native module at the top level of a shared file.
 - **`weekly_count`:** weekly success comes from `getWeekResult` / `getWeeklyProgress`.
   - Days are shown only when done.
   - For rates, a week belongs to the month its first day falls in.
@@ -74,6 +91,19 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
   (days) and weekly_count habits (weeks) as two separate rates.
 - **Home** shows today. `‹ ›` can step back to fix past records, but the picked day resets to today when
   the tab loses focus or the app goes to the background. Report cells are view-only (no jump to a day).
+
+## Notifications and export
+
+- **Local notifications only** (`src/notifications/`, expo-notifications). No push: Expo Go on Android has no
+  push since SDK 53, and there is no server. Every call is best-effort and never throws.
+  - Daily reminder: `settings.reminderHour` (null = off). `useReminderSync` re-plans one-shot reminders for
+    the next 7 days (`src/lib/reminders.ts`) on launch, foreground, every DB write (debounced) and settings
+    change. A finished day gets no reminder. Permission is requested only when the user turns it on.
+  - Auto check: `runAutoChecks(..., { onRecorded })` shows an immediate notification per auto record.
+  - Both run from `AppServices` (`src/components/app-services.tsx`), mounted once in `_layout`.
+- **CSV export** (`src/lib/csv.ts` pure, `src/export/share-csv.ts` file + share sheet, `useCsvExport`):
+  all records (Settings) and one month's report (Report tab header). UTF-8 BOM for Excel; cells starting
+  with `= + - @` get a leading `'`. Only habit records are exported, never sleep or screen data.
 
 ## Data layer
 
@@ -99,6 +129,13 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
 
 - **Design is not final.** Don't hard-code spacing, radius, line widths or sizes; add a token to
   `src/constants/theme.ts`. Colors come from the Paper theme (`useTheme()`) plus each habit's own color.
+- **Theme colors:** the user can pick the background and the accent (everything black by default) in
+  Settings → Theme (`settings.backgroundColor` / `accentColor`, null = default). The rest of the palette is
+  derived in `src/lib/palette.ts` and applied by `createAppTheme`. A custom background can be dark while the
+  system is light, so never branch on `useColorScheme()` outside `_layout`.
+- **Date picking** uses our own `DatePickerDialog` (`components/common`), not the native picker.
+- **Font:** the system font (Noto Sans KR on Android). A custom Korean font was tried and rolled back.
+- **No emoji-capable characters as icons** (arrows etc. render as color emoji on some phones); use icons.
 - **No chart libraries.** Draw bars and progress with plain `View`s.
 - **Accessibility:**
   - Never show state by color alone. Use filled vs empty shapes.
@@ -118,11 +155,12 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
 - **Pending:**
   - Patch D: `step_value` migration and "increment" field. Keep it in its own commit. Its migration comes
     after the auto-rule one (v3).
-  - Auto check "no phone right after waking up" (Health Connect sleep + Android usage events). Phase 1 done:
-    `src/lib/auto-rule.ts` (rule JSON) and `src/lib/wake-screen.ts` (wake time, screen time, evaluation).
-    Phase 2 (provider interface with an Expo Go stub, `auto_rule` migration v3, form UI, evaluate on
-    launch/foreground) is next. Phase 3 (native deps, dev build) needs the user's approval first.
-    Sleep and screen data never leave the device: no network calls, no logging.
+  - Daily reminder + auto-check notifications (expo-notifications) and CSV export (expo-sharing,
+    expo-file-system): done.
+  - Auto check "no phone right after waking up": done for the class version on simulated sources.
+    The real modules (Health Connect + local `modules/screen-events`, development build only) are
+    documented in `docs/auto-check-native.md` and are NOT to be added unless the user asks: the class
+    requires Expo Go.
 
 Update this section when that changes.
 

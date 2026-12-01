@@ -22,6 +22,7 @@ const habit: Habit = {
   archivedAt: null,
   sortOrder: 0,
   createdAt: 0,
+  autoRule: null,
 };
 
 describe('emptyDraft', () => {
@@ -57,6 +58,7 @@ describe('habitToDraft', () => {
       categoryId: habit.categoryId,
       color: habit.color,
       startDate: habit.startDate,
+      autoRule: null,
     });
   });
 

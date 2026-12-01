@@ -1,3 +1,4 @@
+import { DEFAULT_WAKE_SCREEN_RULE } from '../auto-rule';
 import { DEFAULT_HABIT_COLOR } from '../colors';
 import {
   formatNumber,
@@ -21,6 +22,7 @@ const draft = (overrides: Partial<HabitDraft> = {}): HabitDraft => ({
   categoryId: null,
   color: DEFAULT_HABIT_COLOR,
   startDate: '2026-11-14',
+  autoRule: null,
   ...overrides,
 });
 
@@ -98,6 +100,22 @@ describe('normalizeHabitDraft', () => {
       }),
     );
     expect(n).toMatchObject({ name: '담배', goalValue: 3, unit: '개비', goalDirection: 'at_most' });
+  });
+
+  it('keeps the auto rule only for check habits', () => {
+    const rule = DEFAULT_WAKE_SCREEN_RULE;
+    expect(normalizeHabitDraft(draft({ autoRule: rule })).autoRule).toEqual(rule);
+    expect(
+      normalizeHabitDraft(draft({ type: 'quantity', goalValueText: '2', autoRule: rule })).autoRule,
+    ).toBeNull();
+  });
+
+  it('rejects an invalid auto rule on a check habit, ignores it on a quantity habit', () => {
+    const bad = { ...DEFAULT_WAKE_SCREEN_RULE, maxScreenMin: 99 };
+    expect(validateHabitDraft(draft({ autoRule: bad })).autoRule).toBe('autoRuleInvalid');
+    expect(
+      validateHabitDraft(draft({ type: 'quantity', goalValueText: '2', autoRule: bad })).autoRule,
+    ).toBeUndefined();
   });
 
   it('clears recurrence fields that do not apply', () => {

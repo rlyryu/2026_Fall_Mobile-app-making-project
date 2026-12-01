@@ -1,26 +1,20 @@
-import type { ComponentProps } from 'react';
-
-import type { MaterialCommunityIcons } from '@expo/vector-icons';
-
 import type { TranslationKey } from '@/i18n';
-
-type IconName = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 export interface TabDef {
   /** Route file name inside `src/app/(tabs)/`. */
   name: string;
   titleKey: TranslationKey;
-  icon: IconName;
-  iconFocused: IconName;
+  /** Tab header bar. Today and Month draw their own top row instead. */
+  header: boolean;
 }
 
 /**
- * Bottom tabs, in order. To add a tab (e.g. Report): create `src/app/(tabs)/<name>.tsx`
- * and add one entry here (plus its i18n title key).
+ * Bottom tabs, in order (text-only, like the design). To add a tab: create
+ * `src/app/(tabs)/<name>.tsx` and add one entry here (plus its i18n title key).
  */
 export const TABS: readonly TabDef[] = [
-  { name: 'index', titleKey: 'tabs.home', icon: 'home-outline', iconFocused: 'home' },
-  { name: 'report', titleKey: 'tabs.report', icon: 'chart-box-outline', iconFocused: 'chart-box' },
-  { name: 'habits', titleKey: 'tabs.habits', icon: 'format-list-bulleted', iconFocused: 'format-list-bulleted' },
-  { name: 'settings', titleKey: 'tabs.settings', icon: 'cog-outline', iconFocused: 'cog' },
+  { name: 'index', titleKey: 'tabs.home', header: false },
+  { name: 'report', titleKey: 'tabs.report', header: false },
+  { name: 'habits', titleKey: 'tabs.habits', header: true },
+  { name: 'settings', titleKey: 'tabs.settings', header: true },
 ];

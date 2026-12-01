@@ -73,7 +73,6 @@ export default function ArchiveScreen() {
                   />
                   <IconButton
                     icon="delete-forever-outline"
-                    iconColor={theme.colors.error}
                     accessibilityLabel={`${t('archive.deletePermanently')} ${item.name}`}
                     onPress={() => confirmDelete(item)}
                   />

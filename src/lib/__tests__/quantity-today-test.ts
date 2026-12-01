@@ -73,6 +73,7 @@ describe('buildTodaySections', () => {
     unit: null,
     sortOrder: id,
     createdAt: 0,
+    autoRule: null,
     ...over,
   });
   const cat = (id: number, name: string): Category => ({ id, name, emoji: null, sortOrder: id, createdAt: 0 });

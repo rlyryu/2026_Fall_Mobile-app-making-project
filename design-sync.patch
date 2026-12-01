@@ -1,0 +1,243 @@
+diff --git a/src/app/(tabs)/settings.tsx b/src/app/(tabs)/settings.tsx
+index 3ecdd7f..be215fe 100644
+--- a/src/app/(tabs)/settings.tsx
++++ b/src/app/(tabs)/settings.tsx
+@@ -3,9 +3,10 @@ import { useSQLiteContext } from 'expo-sqlite';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+-import { List, SegmentedButtons, Switch, Text, useTheme } from 'react-native-paper';
++import { List, SegmentedButtons, Text, useTheme } from 'react-native-paper';
+ 
+ import { FormSection } from '@/components/common/form-section';
++import { MonoSwitch } from '@/components/common/mono-switch';
+ import { formatHour, HourPickerDialog } from '@/components/settings/hour-picker-dialog';
+ import { Border, Opacity, Radius, Spacing } from '@/constants/theme';
+ import { setSetting } from '@/db/settings';
+@@ -100,7 +101,7 @@ export default function SettingsScreen() {
+           <Text variant="bodyLarge" style={styles.flex}>
+             {t('settings.reminderSwitch')}
+           </Text>
+-          <Switch
++          <MonoSwitch
+             value={reminderOn}
+             onValueChange={(on) => void toggleReminder(on)}
+             accessibilityLabel={t('settings.reminder')}
+diff --git a/src/app/archive.tsx b/src/app/archive.tsx
+index 8f3be60..e52b8ff 100644
+--- a/src/app/archive.tsx
++++ b/src/app/archive.tsx
+@@ -73,7 +73,6 @@ export default function ArchiveScreen() {
+                   />
+                   <IconButton
+                     icon="delete-forever-outline"
+-                    iconColor={theme.colors.error}
+                     accessibilityLabel={`${t('archive.deletePermanently')} ${item.name}`}
+                     onPress={() => confirmDelete(item)}
+                   />
+diff --git a/src/app/auto-check.tsx b/src/app/auto-check.tsx
+index 32c5874..13f7d6c 100644
+--- a/src/app/auto-check.tsx
++++ b/src/app/auto-check.tsx
+@@ -34,7 +34,7 @@ export default function AutoCheckScreen() {
+         {steps}
+       </Text>
+       {status.state === 'needs_permission' ? (
+-        <Button mode="outlined" onPress={onPress} style={styles.button}>
++        <Button mode="outlined" onPress={onPress}>
+           {action}
+         </Button>
+       ) : null}
+@@ -46,7 +46,7 @@ export default function AutoCheckScreen() {
+       <Stack.Screen options={{ title: t('autoCheck.title') }} />
+ 
+       {unsupported || simulated ? (
+-        <View style={[styles.banner, { backgroundColor: theme.colors.surfaceVariant }]}>
++        <View style={[styles.banner, { borderColor: theme.colors.onSurface }]}>
+           <Text variant="bodyMedium">
+             {unsupported ? t(unsupportedMessageKey(unsupported.reason)) : t('autoCheck.simulatedBanner')}
+           </Text>
+@@ -81,9 +81,8 @@ export default function AutoCheckScreen() {
+ 
+ const styles = StyleSheet.create({
+   content: { padding: Spacing.md, gap: Spacing.md },
+-  banner: { padding: Spacing.md, borderRadius: Radius.md },
++  banner: { padding: Spacing.md, borderWidth: Border.width, borderStyle: 'dashed', borderRadius: Radius.md },
+   card: { borderWidth: Border.width, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+   cardHead: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+   flex: { flex: 1 },
+-  button: { alignSelf: 'flex-start' },
+ });
+diff --git a/src/app/categories.tsx b/src/app/categories.tsx
+index f513a0d..2cda6c8 100644
+--- a/src/app/categories.tsx
++++ b/src/app/categories.tsx
+@@ -3,7 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
+ import { useState } from 'react';
+ import { useTranslation } from 'react-i18next';
+ import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
+-import { FAB, IconButton, Text, useTheme } from 'react-native-paper';
++import { Button, IconButton, Text, useTheme } from 'react-native-paper';
+ 
+ import { EmptyState } from '@/components/common/empty-state';
+ import { CategoryDialog } from '@/components/common/category-dialog';
+@@ -72,12 +72,11 @@ export default function CategoriesScreen() {
+           ListEmptyComponent={<EmptyState title={t('categories.empty')} icon="shape-outline" />}
+         />
+       )}
+-      <FAB
+-        icon="plus"
+-        accessibilityLabel={t('categories.add')}
+-        onPress={() => setEditing({ mode: 'add' })}
+-        style={styles.fab}
+-      />
++      <View style={styles.footer}>
++        <Button mode="contained" onPress={() => setEditing({ mode: 'add' })}>
++          {t('categories.add')}
++        </Button>
++      </View>
+ 
+       {editing ? (
+         <CategoryDialog
+@@ -105,7 +104,7 @@ export default function CategoriesScreen() {
+ const styles = StyleSheet.create({
+   screen: { flex: 1 },
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+-  listContent: { paddingBottom: Size.fabClearance },
++  listContent: { paddingBottom: Spacing.md },
+   emptyContent: { flexGrow: 1 },
+   row: {
+     flexDirection: 'row',
+@@ -116,5 +115,5 @@ const styles = StyleSheet.create({
+     borderBottomWidth: Border.width,
+   },
+   name: { flex: 1 },
+-  fab: { position: 'absolute', right: Spacing.md, bottom: Spacing.md },
++  footer: { padding: Spacing.md },
+ });
+diff --git a/src/components/auto-check/simulation-panel.tsx b/src/components/auto-check/simulation-panel.tsx
+index 0a8ae9a..8f718c6 100644
+--- a/src/components/auto-check/simulation-panel.tsx
++++ b/src/components/auto-check/simulation-panel.tsx
+@@ -156,10 +156,10 @@ export function SimulationPanel() {
+       </View>
+ 
+       <View style={styles.actions}>
+-        <Button mode="contained-tonal" onPress={() => void run()}>
++        <Button mode="contained" onPress={() => void run()}>
+           {t('autoCheck.simRun')}
+         </Button>
+-        <Button mode="text" onPress={() => void clear()}>
++        <Button mode="outlined" onPress={() => void clear()}>
+           {t('autoCheck.simClear')}
+         </Button>
+       </View>
+@@ -174,5 +174,5 @@ export function SimulationPanel() {
+ 
+ const styles = StyleSheet.create({
+   card: { borderWidth: Border.width, borderRadius: Radius.md, padding: Spacing.md, gap: Spacing.sm },
+-  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.sm },
++  actions: { gap: Spacing.sm },
+ });
+diff --git a/src/components/common/mono-switch.tsx b/src/components/common/mono-switch.tsx
+new file mode 100644
+index 0000000..785d16b
+--- /dev/null
++++ b/src/components/common/mono-switch.tsx
+@@ -0,0 +1,55 @@
++import { Pressable, StyleSheet, View } from 'react-native';
++import { useTheme } from 'react-native-paper';
++
++import { Border, Opacity, Size } from '@/constants/theme';
++
++interface Props {
++  value: boolean;
++  onValueChange: (value: boolean) => void;
++  disabled?: boolean;
++  accessibilityLabel?: string;
++}
++
++/**
++ * Square, two-tone switch that matches the monochrome look (Paper's Switch is round and
++ * can't be squared). On = ink track with a paper knob, off = outlined track with an ink knob.
++ */
++export function MonoSwitch({ value, onValueChange, disabled, accessibilityLabel }: Props) {
++  const theme = useTheme();
++  const ink = theme.colors.onSurface;
++  const paper = theme.colors.background;
++  const slop = (Size.touch - Size.switchTrackHeight) / 2;
++
++  return (
++    <Pressable
++      accessibilityRole="switch"
++      accessibilityLabel={accessibilityLabel}
++      accessibilityState={{ checked: value, disabled: !!disabled }}
++      disabled={disabled}
++      hitSlop={{ top: slop, bottom: slop, left: slop, right: slop }}
++      onPress={() => onValueChange(!value)}
++      style={[
++        styles.track,
++        {
++          borderColor: ink,
++          backgroundColor: value ? ink : 'transparent',
++          justifyContent: value ? 'flex-end' : 'flex-start',
++        },
++        disabled ? { opacity: Opacity.disabled } : null,
++      ]}>
++      <View style={[styles.knob, { backgroundColor: value ? paper : ink }]} />
++    </Pressable>
++  );
++}
++
++const styles = StyleSheet.create({
++  track: {
++    width: Size.switchTrackWidth,
++    height: Size.switchTrackHeight,
++    flexDirection: 'row',
++    alignItems: 'center',
++    borderWidth: Border.width,
++    padding: Size.switchInset - Border.width,
++  },
++  knob: { width: Size.switchKnob, height: Size.switchKnob },
++});
+diff --git a/src/components/habit-form/auto-check-field.tsx b/src/components/habit-form/auto-check-field.tsx
+index 36c54d7..55d2109 100644
+--- a/src/components/habit-form/auto-check-field.tsx
++++ b/src/components/habit-form/auto-check-field.tsx
+@@ -1,9 +1,10 @@
+ import { router } from 'expo-router';
+ import { useTranslation } from 'react-i18next';
+ import { StyleSheet, View } from 'react-native';
+-import { Button, Switch, Text, useTheme } from 'react-native-paper';
++import { Button, Text, useTheme } from 'react-native-paper';
+ 
+ import { StatusBadge, unsupportedMessageKey } from '@/components/auto-check/integration-status';
++import { MonoSwitch } from '@/components/common/mono-switch';
+ import { Opacity, Spacing } from '@/constants/theme';
+ import { useIntegrationStatus } from '@/hooks/use-integration-status';
+ import { type AutoRule, DEFAULT_WAKE_SCREEN_RULE } from '@/lib/auto-rule';
+@@ -39,7 +40,7 @@ export function AutoCheckField({ value, onChange }: Props) {
+         <Text variant="bodyLarge" style={styles.flex}>
+           {t('habitForm.autoWakeScreen')}
+         </Text>
+-        <Switch
++        <MonoSwitch
+           value={value !== null}
+           onValueChange={(on) => onChange(on ? { ...DEFAULT_WAKE_SCREEN_RULE } : null)}
+           accessibilityLabel={t('habitForm.autoWakeScreen')}
+diff --git a/src/constants/theme.ts b/src/constants/theme.ts
+index 01d1c95..8874be8 100644
+--- a/src/constants/theme.ts
++++ b/src/constants/theme.ts
+@@ -35,6 +35,11 @@ export const Size = {
+   /** Progress lines are thin on purpose. */
+   progressBar: 2,
+   tabIcon: 24,
++  /** Monochrome switch: square track and knob. */
++  switchTrackWidth: 44,
++  switchTrackHeight: 24,
++  switchKnob: 16,
++  switchInset: 3,
+   emptyStateIcon: 40,
+   /** Space reserved at the bottom of lists so the FAB doesn't cover the last row. */
+   fabClearance: 88,

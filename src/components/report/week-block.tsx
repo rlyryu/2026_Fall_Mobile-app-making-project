@@ -4,12 +4,13 @@ import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { DayStateMark } from '@/components/common/day-state-mark';
-import { Border, Radius, Size, Spacing } from '@/constants/theme';
+import { Size, Spacing, Weight } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import type { CalendarDay } from '@/lib/calendar';
 import { compareISODate, parseISODate } from '@/lib/date';
-import { getDayAggregate, getDayState, type LogsByHabit } from '@/lib/stats';
+import { getDayState, type LogsByHabit } from '@/lib/stats';
 import type { Habit, ISODate, WeekStart } from '@/lib/types';
+import { orderedWeekdays } from '@/lib/week';
 
 interface Props {
   week: CalendarDay[];
@@ -17,41 +18,54 @@ interface Props {
   logs: LogsByHabit;
   today: ISODate;
   weekStart: WeekStart;
+  /** Monthly report only: "Week 2" with the week's rate at the right. */
+  weekNumber?: number;
+  pct?: number | null;
 }
 
 /**
- * One week of the report: 7 day columns × one row per habit, plus a per-day aggregate bar.
- * Everything is view-only. Days with `inMonth: false` are left blank.
+ * One week of the report: a header (monthly report only), the weekday over date for each
+ * column, then one row per habit. No rules or aggregates: just the day marks. Everything is
+ * view-only. Days with `inMonth: false` are left blank.
  */
-export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
+export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pct }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { dateLocale } = useSettings();
 
-  const label = (date: ISODate) => format(parseISODate(date), t('dateFormat.short'), { locale: dateLocale });
-  const todayTone = (date: ISODate) => (date === today ? { backgroundColor: theme.colors.surfaceVariant } : null);
-  // The marks carry the "today" tint themselves; only the date header and the bar cell need it here.
+  const fmt = (date: ISODate) => format(parseISODate(date), t('dateFormat.short'), { locale: dateLocale });
+  const weekdays = orderedWeekdays(weekStart);
 
   return (
-    <View style={[styles.block, { borderBottomColor: theme.colors.outlineVariant }]}>
-      {/* Date header row (view-only) */}
+    <View style={styles.block}>
+      {weekNumber !== undefined ? (
+        <View style={styles.header}>
+          <Text variant="labelMedium">{t('report.weekN', { n: weekNumber })}</Text>
+          <Text variant="labelMedium" style={styles.bold}>
+            {pct === null || pct === undefined ? t('report.rateNone') : t('report.rate', { pct })}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* Weekday over date */}
       <View style={styles.row}>
         <View style={styles.nameCell} />
-        {week.map((d) => {
-          if (!d.inMonth) return <View key={d.date} style={styles.cell} />;
+        {week.map((d, i) => {
+          if (!d.inMonth) return <View key={d.date} style={styles.dayHeader} />;
           const future = compareISODate(d.date, today) > 0;
+          const isToday = d.date === today;
           return (
             <View
               key={d.date}
               accessible
-              accessibilityLabel={label(d.date)}
-              style={[styles.cell, styles.headerCell, todayTone(d.date)]}>
+              accessibilityLabel={fmt(d.date)}
+              style={[styles.dayHeader, isToday && { backgroundColor: theme.colors.surfaceVariant }]}>
+              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+                {t(`weekday.${weekdays[i]}`)}
+              </Text>
               <Text
                 variant="labelMedium"
-                style={[
-                  d.date === today && styles.bold,
-                  future && { color: theme.colors.onSurfaceDisabled },
-                ]}>
+                style={[isToday && styles.bold, future && { color: theme.colors.onSurfaceDisabled }]}>
                 {Number(d.date.slice(8))}
               </Text>
             </View>
@@ -63,7 +77,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
       {habits.map((h) => (
         <View key={h.id} style={styles.row}>
           <View style={styles.nameCell}>
-            <Text variant="bodySmall" numberOfLines={1}>
+            <Text variant="labelMedium" numberOfLines={1}>
               {h.name}
             </Text>
           </View>
@@ -75,7 +89,7 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
                 key={d.date}
                 accessible
                 accessibilityLabel={t('report.cell', {
-                  date: label(d.date),
+                  date: fmt(d.date),
                   name: h.name,
                   state: t(`dayState.${state}`),
                 })}
@@ -86,67 +100,17 @@ export function WeekBlock({ week, habits, logs, today, weekStart }: Props) {
           })}
         </View>
       ))}
-
-      {/* Per-day aggregate (done / scheduled across habits) */}
-      <View style={styles.row}>
-        <View style={styles.nameCell} />
-        {week.map((d) => {
-          if (!d.inMonth) return <View key={d.date} style={styles.barCell} />;
-          const agg = getDayAggregate(d.date, habits, logs, today, weekStart);
-          const ratio = agg.scheduled > 0 ? agg.done / agg.scheduled : 0;
-          return (
-            <View
-              key={d.date}
-              accessible={agg.scheduled > 0}
-              accessibilityLabel={t('report.dayAggregate', {
-                date: label(d.date),
-                done: agg.done,
-                scheduled: agg.scheduled,
-              })}
-              style={[styles.barCell, todayTone(d.date)]}>
-              <View style={[styles.barTrack, { borderBottomColor: theme.colors.outlineVariant }]}>
-                {agg.scheduled > 0 ? (
-                  <View
-                    style={[
-                      styles.barFill,
-                      { height: `${Math.round(ratio * 100)}%`, backgroundColor: theme.colors.onSurfaceVariant },
-                    ]}
-                  />
-                ) : null}
-              </View>
-            </View>
-          );
-        })}
-      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: { paddingVertical: Spacing.sm, borderBottomWidth: Border.width },
+  block: { paddingHorizontal: Spacing.md, gap: Size.monthCellGap },
+  header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', paddingBottom: Spacing.xs },
   // Square cells sit close together (gap); the habit-name column takes the remaining width.
-  row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap, paddingRight: Spacing.md },
-  nameCell: {
-    flex: 1,
-    minWidth: Size.monthNameColumn,
-    paddingLeft: Spacing.md,
-    paddingRight: Spacing.xs,
-  },
+  row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap },
+  nameCell: { flex: 1, minWidth: Size.monthNameColumn },
   cell: { width: Size.monthCell, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
-  headerCell: { borderRadius: Radius.sm },
-  barCell: {
-    width: Size.monthCell,
-    height: Size.dayBarHeight + Spacing.xs,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-  },
-  barTrack: {
-    width: Size.dayBarWidth * 2,
-    height: Size.dayBarHeight,
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    borderBottomWidth: Border.width,
-  },
-  barFill: { width: Size.dayBarWidth, borderTopLeftRadius: Radius.sm, borderTopRightRadius: Radius.sm },
-  bold: { fontWeight: '700' },
+  dayHeader: { width: Size.monthCell, alignItems: 'center' },
+  bold: { fontWeight: Weight.bold },
 });

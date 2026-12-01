@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
-import { Border, Spacing } from '@/constants/theme';
+import { Border, Spacing, Weight } from '@/constants/theme';
 
 export interface StatTile {
   label: string;
@@ -15,15 +15,11 @@ interface Props {
   tiles: readonly StatTile[];
 }
 
-/** Three-ish figures in a row, separated by hairlines (this month / current streak / best). */
+/** Three-ish figures in a row, separated by vertical hairlines (this month / current / best). */
 export function StatTiles({ tiles }: Props) {
   const theme = useTheme();
   return (
-    <View
-      style={[
-        styles.row,
-        { borderTopColor: theme.colors.outlineVariant, borderBottomColor: theme.colors.outlineVariant },
-      ]}>
+    <View style={styles.row}>
       {tiles.map((tile, i) => (
         <View
           key={tile.label}
@@ -56,11 +52,9 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     marginHorizontal: Spacing.md,
-    paddingVertical: Spacing.md,
-    borderTopWidth: Border.width,
-    borderBottomWidth: Border.width,
+    paddingVertical: Spacing.sm + Spacing.xs,
   },
-  tile: { flex: 1, gap: Spacing.xs / 2 },
-  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
-  value: { fontWeight: '700' },
+  tile: { flex: 1, gap: Spacing.hair },
+  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.hair },
+  value: { fontWeight: Weight.bold },
 });

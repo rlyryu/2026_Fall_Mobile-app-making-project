@@ -1,5 +1,5 @@
 import { format } from 'date-fns';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -14,7 +14,6 @@ import { getWeekRange, getWeekStart } from '@/lib/week';
 
 import { ReportHeader } from './report-header';
 import { WeekBlock } from './week-block';
-import { WeekdayRow } from './weekday-row';
 import { WeeklyGoals } from './weekly-goals';
 
 interface Props {
@@ -22,10 +21,12 @@ interface Props {
   anchor: ISODate;
   today: ISODate;
   onChangeAnchor: (date: ISODate) => void;
+  /** Monthly/weekly switch row, shown under the period navigation. */
+  toggle?: ReactNode;
 }
 
 /** Weekly report: one week block plus the week's times-per-week goals. */
-export function WeekReport({ anchor, today, onChangeAnchor }: Props) {
+export function WeekReport({ anchor, today, onChangeAnchor, toggle }: Props) {
   const { t } = useTranslation();
   const { settings, dateLocale } = useSettings();
   const { weekStart } = settings;
@@ -47,6 +48,7 @@ export function WeekReport({ anchor, today, onChangeAnchor }: Props) {
   return (
     <View style={styles.screen}>
       <ReportHeader
+        variant="week"
         label={t('report.weekRange', { start: short(start), end: short(end) })}
         prevLabel={t('report.prevWeek')}
         nextLabel={t('report.nextWeek')}
@@ -54,8 +56,8 @@ export function WeekReport({ anchor, today, onChangeAnchor }: Props) {
         onPrev={() => onChangeAnchor(addDays(start, -7))}
         onNext={() => onChangeAnchor(addDays(start, 7))}
         rates={view?.rates}
+        toggle={toggle}
       />
-      <WeekdayRow weekStart={weekStart} />
 
       {data === undefined || view === undefined ? (
         <View style={styles.center}>

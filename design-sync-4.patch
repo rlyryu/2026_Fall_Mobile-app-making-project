@@ -1,0 +1,536 @@
+diff --git a/src/app/(tabs)/_layout.tsx b/src/app/(tabs)/_layout.tsx
+index 2b36fa4..83a84b5 100755
+--- a/src/app/(tabs)/_layout.tsx
++++ b/src/app/(tabs)/_layout.tsx
+@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
+ import { Text } from 'react-native';
+ import { useTheme } from 'react-native-paper';
+ 
+-import { Border, Spacing } from '@/constants/theme';
++import { Border, Spacing, Type, Weight } from '@/constants/theme';
+ import { TABS } from '@/constants/tabs';
+ 
+ export default function TabsLayout() {
+@@ -17,7 +17,12 @@ export default function TabsLayout() {
+         headerShadowVisible: false,
+         headerTitleAlign: 'left',
+         headerStyle: { backgroundColor: theme.colors.background },
+-        headerTitleStyle: { color: theme.colors.onSurface, fontSize: 24, fontWeight: '500' },
++        headerTitleStyle: {
++          color: theme.colors.onSurface,
++          fontSize: Type.display.size,
++          fontWeight: Type.display.weight,
++          letterSpacing: Type.display.tracking,
++        },
+         tabBarStyle: {
+           backgroundColor: theme.colors.background,
+           borderTopColor: theme.colors.outlineVariant,
+@@ -37,7 +42,16 @@ export default function TabsLayout() {
+             title: t(tab.titleKey),
+             headerShown: tab.header,
+             tabBarLabel: ({ focused, color, children }) => (
+-              <Text style={{ color, fontSize: 13, fontWeight: focused ? '700' : '400' }}>{children}</Text>
++              <Text
++                style={{
++                  color,
++                  fontSize: Type.label.size,
++                  lineHeight: Type.label.line,
++                  letterSpacing: Type.label.tracking,
++                  fontWeight: focused ? Weight.bold : Weight.medium,
++                }}>
++                {children}
++              </Text>
+             ),
+           }}
+         />
+diff --git a/src/app/(tabs)/report.tsx b/src/app/(tabs)/report.tsx
+index ee4f86d..e696c1c 100755
+--- a/src/app/(tabs)/report.tsx
++++ b/src/app/(tabs)/report.tsx
+@@ -68,6 +68,6 @@ export default function ReportScreen() {
+ const styles = StyleSheet.create({
+   screen: { flex: 1 },
+   toggleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: Spacing.md },
+-  toggle: { width: 176 },
++  toggle: { width: Size.segmented },
+   share: { width: Size.touch, height: Size.touch, margin: 0 },
+ });
+diff --git a/src/app/_layout.tsx b/src/app/_layout.tsx
+index abfdc73..8e8ff5a 100755
+--- a/src/app/_layout.tsx
++++ b/src/app/_layout.tsx
+@@ -7,7 +7,7 @@ import { Button, StyleSheet, Text, useColorScheme, View } from 'react-native';
+ import { GestureHandlerRootView } from 'react-native-gesture-handler';
+ import { PaperProvider } from 'react-native-paper';
+ 
+-import { Spacing } from '@/constants/theme';
++import { Spacing, Weight } from '@/constants/theme';
+ import { initDatabase } from '@/db/migrations';
+ import i18n from '@/i18n';
+ import { AppServices } from '@/components/app-services';
+@@ -64,5 +64,5 @@ export default function RootLayout() {
+ const styles = StyleSheet.create({
+   root: { flex: 1 },
+   error: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.lg },
+-  errorTitle: { fontWeight: '700' },
++  errorTitle: { fontWeight: Weight.bold },
+ });
+diff --git a/src/app/habit/[id].tsx b/src/app/habit/[id].tsx
+index ce366b5..a5e57ab 100755
+--- a/src/app/habit/[id].tsx
++++ b/src/app/habit/[id].tsx
+@@ -256,10 +256,10 @@ export default function HabitDetailScreen() {
+ const styles = StyleSheet.create({
+   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+   content: { paddingBottom: Spacing.xl },
+-  intro: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.md, gap: 2 },
++  intro: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.hair },
+   section: { marginTop: Spacing.lg },
+   monthNav: { flexDirection: 'row', alignItems: 'center' },
+-  navButton: { margin: 0, width: Size.touch * 0.8, height: Size.touch * 0.8 },
+-  sortButton: { width: Size.touch * 0.8, height: Size.touch * 0.8, alignItems: 'center', justifyContent: 'center' },
++  navButton: { margin: 0, width: Size.sectionButton, height: Size.sectionButton },
++  sortButton: { width: Size.sectionButton, height: Size.sectionButton, alignItems: 'center', justifyContent: 'center' },
+   empty: { paddingHorizontal: Spacing.md, paddingVertical: Spacing.md },
+ });
+diff --git a/src/components/common/category-dialog.tsx b/src/components/common/category-dialog.tsx
+index 1cb8ba8..038e2a8 100755
+--- a/src/components/common/category-dialog.tsx
++++ b/src/components/common/category-dialog.tsx
+@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
+ import { StyleSheet, View } from 'react-native';
+ import { Button, Dialog, HelperText, Portal, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
+ 
+-import { Border, Radius, Size, Spacing } from '@/constants/theme';
++import { Border, Radius, Size, Spacing, Type } from '@/constants/theme';
+ import { CATEGORY_EMOJIS, DEFAULT_CATEGORY_EMOJI } from '@/lib/category-emoji';
+ import { MAX_NAME_LENGTH } from '@/lib/validation';
+ 
+@@ -110,5 +110,5 @@ const styles = StyleSheet.create({
+     borderWidth: Border.width,
+     borderRadius: Radius.sm,
+   },
+-  emoji: { fontSize: 20, lineHeight: 26 },
++  emoji: { fontSize: Type.emoji.size, lineHeight: Type.emoji.line },
+ });
+diff --git a/src/components/common/mono-segmented.tsx b/src/components/common/mono-segmented.tsx
+index b2a04f5..ac1bade 100755
+--- a/src/components/common/mono-segmented.tsx
++++ b/src/components/common/mono-segmented.tsx
+@@ -1,5 +1,6 @@
+ import type { StyleProp, ViewStyle } from 'react-native';
+ import { SegmentedButtons, useTheme } from 'react-native-paper';
++import { Weight } from '@/constants/theme';
+ 
+ export interface SegmentOption<T extends string> {
+   value: T;
+@@ -38,7 +39,7 @@ export function MonoSegmented<T extends string>({ value, onValueChange, options,
+         label: o.label,
+         accessibilityLabel: o.accessibilityLabel,
+         showSelectedCheck: false,
+-        labelStyle: { fontWeight: o.value === value ? '700' : '400' },
++        labelStyle: { fontWeight: o.value === value ? Weight.bold : Weight.regular },
+       }))}
+     />
+   );
+diff --git a/src/components/habit-detail/calendar-grid.tsx b/src/components/habit-detail/calendar-grid.tsx
+index 5b16395..9d190fd 100755
+--- a/src/components/habit-detail/calendar-grid.tsx
++++ b/src/components/habit-detail/calendar-grid.tsx
+@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+ import { DayStateMark } from '@/components/common/day-state-mark';
+-import { Size, Spacing } from '@/constants/theme';
++import { Size, Spacing, Weight } from '@/constants/theme';
+ import type { CalendarDay } from '@/lib/calendar';
+ import type { DayState } from '@/lib/stats';
+ import type { ISODate } from '@/lib/types';
+@@ -68,5 +68,5 @@ const styles = StyleSheet.create({
+   row: { flexDirection: 'row' },
+   head: { flex: 1, height: Size.touch / 2 + Spacing.xs, alignItems: 'center', justifyContent: 'center' },
+   cell: { flex: 1, height: Size.calendarCell + Spacing.xs, alignItems: 'center', justifyContent: 'center' },
+-  bold: { fontWeight: '700' },
++  bold: { fontWeight: Weight.bold },
+ });
+diff --git a/src/components/habit-detail/period-switch.tsx b/src/components/habit-detail/period-switch.tsx
+index 2f1a129..f56501e 100755
+--- a/src/components/habit-detail/period-switch.tsx
++++ b/src/components/habit-detail/period-switch.tsx
+@@ -1,7 +1,7 @@
+ import { Pressable, StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+-import { Size, Spacing } from '@/constants/theme';
++import { Size, Spacing, Weight } from '@/constants/theme';
+ 
+ export interface PeriodOption<V extends string> {
+   value: V;
+@@ -51,5 +51,5 @@ export function PeriodSwitch<V extends string>({ options, value, onChange }: Pro
+ const styles = StyleSheet.create({
+   row: { flexDirection: 'row' },
+   option: { minWidth: Size.touch * 0.75, minHeight: Size.touch, alignItems: 'center', justifyContent: 'center', paddingHorizontal: Spacing.xs },
+-  selected: { fontWeight: '700', textDecorationLine: 'underline' },
++  selected: { fontWeight: Weight.bold, textDecorationLine: 'underline' },
+ });
+diff --git a/src/components/habit-detail/section-header.tsx b/src/components/habit-detail/section-header.tsx
+index 4786323..ebc31bd 100755
+--- a/src/components/habit-detail/section-header.tsx
++++ b/src/components/habit-detail/section-header.tsx
+@@ -15,7 +15,7 @@ export function SectionHeader({ title, right }: Props) {
+   const theme = useTheme();
+   return (
+     <View style={[styles.row, { borderBottomColor: theme.colors.outlineVariant }]}>
+-      <Text variant="labelLarge" accessibilityRole="header" style={{ color: theme.colors.onSurfaceVariant }}>
++      <Text variant="labelMedium" accessibilityRole="header" style={{ color: theme.colors.onSurfaceVariant }}>
+         {title}
+       </Text>
+       {right}
+diff --git a/src/components/habit-detail/stat-tiles.tsx b/src/components/habit-detail/stat-tiles.tsx
+index ecd6370..c7cb12e 100755
+--- a/src/components/habit-detail/stat-tiles.tsx
++++ b/src/components/habit-detail/stat-tiles.tsx
+@@ -1,7 +1,7 @@
+ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+-import { Border, Spacing } from '@/constants/theme';
++import { Border, Spacing, Weight } from '@/constants/theme';
+ 
+ export interface StatTile {
+   label: string;
+@@ -60,7 +60,7 @@ const styles = StyleSheet.create({
+     borderTopWidth: Border.width,
+     borderBottomWidth: Border.width,
+   },
+-  tile: { flex: 1, gap: Spacing.xs / 2 },
+-  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 2 },
+-  value: { fontWeight: '700' },
++  tile: { flex: 1, gap: Spacing.hair },
++  valueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.hair },
++  value: { fontWeight: Weight.bold },
+ });
+diff --git a/src/components/habit-detail/streak-list.tsx b/src/components/habit-detail/streak-list.tsx
+index 8fb6322..0815bd3 100755
+--- a/src/components/habit-detail/streak-list.tsx
++++ b/src/components/habit-detail/streak-list.tsx
+@@ -33,7 +33,7 @@ export function StreakList({ items }: Props) {
+             <Text variant="bodySmall">{it.rangeLabel}</Text>
+             <ProgressBar ratio={it.ratio} color={theme.colors.onSurface} />
+           </View>
+-          <Text variant="titleSmall" style={styles.length}>
++          <Text variant="titleMedium" style={styles.length}>
+             {it.lengthLabel}
+           </Text>
+         </View>
+@@ -51,6 +51,6 @@ const styles = StyleSheet.create({
+     gap: Spacing.md,
+     borderBottomWidth: Border.width,
+   },
+-  body: { flex: 1, gap: Spacing.sm - 2 },
+-  length: { minWidth: Size.touch - Spacing.sm, textAlign: 'right', fontWeight: '700' },
++  body: { flex: 1, gap: Spacing.tight },
++  length: { minWidth: Size.touch - Spacing.sm, textAlign: 'right' },
+ });
+diff --git a/src/components/habit-form/choice-chips.tsx b/src/components/habit-form/choice-chips.tsx
+index 48e3d8d..72047eb 100755
+--- a/src/components/habit-form/choice-chips.tsx
++++ b/src/components/habit-form/choice-chips.tsx
+@@ -1,7 +1,7 @@
+ import { Pressable, StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+-import { Border, Size, Spacing } from '@/constants/theme';
++import { Border, Size, Spacing, Weight } from '@/constants/theme';
+ 
+ export interface ChipOption<T> {
+   value: T;
+@@ -43,7 +43,7 @@ export function ChoiceChips<T extends string | number | null>({ options, isSelec
+               fill && styles.fillChip,
+               { borderColor: ink, backgroundColor: selected ? ink : 'transparent' },
+             ]}>
+-            <Text variant="labelLarge" style={{ color: selected ? paper : ink, fontWeight: selected ? '700' : '400' }}>
++            <Text variant="labelLarge" style={{ color: selected ? paper : ink, fontWeight: selected ? Weight.bold : Weight.regular }}>
+               {o.label}
+             </Text>
+           </Pressable>
+diff --git a/src/components/habits/category-tabs.tsx b/src/components/habits/category-tabs.tsx
+index 2307289..42e51d9 100755
+--- a/src/components/habits/category-tabs.tsx
++++ b/src/components/habits/category-tabs.tsx
+@@ -1,7 +1,7 @@
+ import { ScrollView, StyleSheet, View } from 'react-native';
+ import { Text, TouchableRipple, useTheme } from 'react-native-paper';
+ 
+-import { Border, Spacing } from '@/constants/theme';
++import { Border, Spacing, Weight } from '@/constants/theme';
+ 
+ export interface CategoryTab {
+   /** Category id; `null` = the "All" tab. */
+@@ -49,5 +49,5 @@ const styles = StyleSheet.create({
+   wrap: { borderBottomWidth: Border.width },
+   content: { paddingHorizontal: Spacing.md, gap: Spacing.lg },
+   tab: { paddingVertical: Spacing.sm, borderBottomWidth: 2 },
+-  active: { fontWeight: '700' },
++  active: { fontWeight: Weight.bold },
+ });
+diff --git a/src/components/habits/habit-list-row.tsx b/src/components/habits/habit-list-row.tsx
+index 150f4e6..57d10e4 100755
+--- a/src/components/habits/habit-list-row.tsx
++++ b/src/components/habits/habit-list-row.tsx
+@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
+ import { StyleSheet, View } from 'react-native';
+ import { Text, TouchableRipple, useTheme } from 'react-native-paper';
+ 
+-import { Border, Opacity, Size, Spacing } from '@/constants/theme';
++import { Border, Opacity, Size, Spacing, Type } from '@/constants/theme';
+ import type { Habit } from '@/lib/types';
+ 
+ interface Props {
+@@ -63,8 +63,8 @@ const styles = StyleSheet.create({
+     borderBottomWidth: Border.width,
+   },
+   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+-  body: { flex: 1, gap: Spacing.xs / 2 },
++  body: { flex: 1, gap: Spacing.hair },
+   nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+   name: { flexShrink: 1 },
+-  emoji: { fontSize: 16, lineHeight: 20 },
++  emoji: { fontSize: Type.name.size, lineHeight: Type.name.line },
+ });
+diff --git a/src/components/habits/rate-meter.tsx b/src/components/habits/rate-meter.tsx
+index da66f7e..b48929d 100755
+--- a/src/components/habits/rate-meter.tsx
++++ b/src/components/habits/rate-meter.tsx
+@@ -2,7 +2,7 @@ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+ import { ProgressBar } from '@/components/common/progress-bar';
+-import { Size } from '@/constants/theme';
++import { Size, Spacing } from '@/constants/theme';
+ 
+ interface Props {
+   /** Rounded percentage, or null when nothing was scheduled (shown as `emptyLabel`). */
+@@ -26,6 +26,6 @@ export function RateMeter({ pct, emptyLabel, accessibilityLabel }: Props) {
+ }
+ 
+ const styles = StyleSheet.create({
+-  wrap: { width: Size.rateBarWidth, gap: 4 },
++  wrap: { width: Size.rateBarWidth, gap: Spacing.xs },
+   pct: { textAlign: 'right' },
+ });
+diff --git a/src/components/report/report-header.tsx b/src/components/report/report-header.tsx
+index a5504a8..6fa7281 100755
+--- a/src/components/report/report-header.tsx
++++ b/src/components/report/report-header.tsx
+@@ -120,9 +120,9 @@ function RateLine({
+ const styles = StyleSheet.create({
+   // IconButton has a default margin of 6; the design puts the 48px buttons 4px from the edge.
+   nav: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.xs },
+-  label: { flex: 1, textAlign: 'center', fontWeight: '500' },
++  label: { flex: 1, textAlign: 'center' },
+   icon: { width: Size.touch, height: Size.touch, margin: 0 },
+-  summary: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: 6 },
++  summary: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.tight },
+   summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
+   lines: {
+     paddingHorizontal: Spacing.md,
+diff --git a/src/components/report/week-block.tsx b/src/components/report/week-block.tsx
+index 9385328..ec3e070 100755
+--- a/src/components/report/week-block.tsx
++++ b/src/components/report/week-block.tsx
+@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+ import { DayStateMark } from '@/components/common/day-state-mark';
+-import { Size, Spacing } from '@/constants/theme';
++import { Size, Spacing, Weight } from '@/constants/theme';
+ import { useSettings } from '@/hooks/use-settings';
+ import type { CalendarDay } from '@/lib/calendar';
+ import { compareISODate, parseISODate } from '@/lib/date';
+@@ -119,5 +119,5 @@ const styles = StyleSheet.create({
+   nameCell: { flex: 1, minWidth: Size.monthNameColumn },
+   cell: { width: Size.monthCell, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
+   dayHeader: { width: Size.monthCell, alignItems: 'center' },
+-  bold: { fontWeight: '700' },
++  bold: { fontWeight: Weight.bold },
+ });
+diff --git a/src/components/report/weekly-goals.tsx b/src/components/report/weekly-goals.tsx
+index 9df174c..7d56e93 100755
+--- a/src/components/report/weekly-goals.tsx
++++ b/src/components/report/weekly-goals.tsx
+@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
+ import { Text, useTheme } from 'react-native-paper';
+ 
+ import { ProgressBar } from '@/components/common/progress-bar';
+-import { Spacing } from '@/constants/theme';
++import { Spacing, Weight } from '@/constants/theme';
+ import type { WeeklyGoal } from '@/lib/calendar';
+ import type { Habit } from '@/lib/types';
+ 
+@@ -62,5 +62,5 @@ const styles = StyleSheet.create({
+   goal: { gap: Spacing.xs },
+   goalText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+   name: { flex: 1 },
+-  bold: { fontWeight: '700' },
++  bold: { fontWeight: Weight.bold },
+ });
+diff --git a/src/components/settings/hour-picker-dialog.tsx b/src/components/settings/hour-picker-dialog.tsx
+index a82923d..97169ff 100755
+--- a/src/components/settings/hour-picker-dialog.tsx
++++ b/src/components/settings/hour-picker-dialog.tsx
+@@ -10,7 +10,7 @@ import {
+ } from 'react-native';
+ import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
+ 
+-import { Border, Size } from '@/constants/theme';
++import { Border, Size, Weight } from '@/constants/theme';
+ 
+ const HOURS = Array.from({ length: 24 }, (_, h) => h);
+ const ROW = Size.pickerRow;
+@@ -102,7 +102,7 @@ export function formatHour(hour: number, t: ReturnType<typeof useTranslation>['t
+ const styles = StyleSheet.create({
+   wheel: { overflow: 'hidden' },
+   row: { height: ROW, alignItems: 'center', justifyContent: 'center' },
+-  selected: { fontWeight: '700' },
++  selected: { fontWeight: Weight.bold },
+   band: {
+     position: 'absolute',
+     left: 0,
+diff --git a/src/components/today/habit-row.tsx b/src/components/today/habit-row.tsx
+index ec7f912..72eb245 100755
+--- a/src/components/today/habit-row.tsx
++++ b/src/components/today/habit-row.tsx
+@@ -4,7 +4,7 @@ import { IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper'
+ 
+ import { CheckMark } from '@/components/common/check-mark';
+ import { ProgressBar } from '@/components/common/progress-bar';
+-import { Border, Opacity, Radius, Size, Spacing } from '@/constants/theme';
++import { Border, Opacity, Radius, Size, Spacing, Weight } from '@/constants/theme';
+ import { describeQuantity } from '@/lib/quantity';
+ import type { TodayItem } from '@/lib/today';
+ import { formatNumber } from '@/lib/validation';
+@@ -142,5 +142,5 @@ const styles = StyleSheet.create({
+   iconButton: { width: Size.touch, height: Size.touch, margin: 0 },
+   value: { minWidth: Size.touch + Spacing.md, minHeight: Size.touch, justifyContent: 'center', borderRadius: Radius.md },
+   valueInner: { alignItems: 'center', paddingHorizontal: Spacing.xs },
+-  bold: { fontWeight: '700' },
++  bold: { fontWeight: Weight.bold },
+ });
+diff --git a/src/constants/theme.ts b/src/constants/theme.ts
+index 82beee1..beb964e 100755
+--- a/src/constants/theme.ts
++++ b/src/constants/theme.ts
+@@ -7,7 +7,11 @@
+  */
+ 
+ export const Spacing = {
++  /** Hairline gaps: between a label and its value. */
++  hair: 2,
+   xs: 4,
++  /** Between a headline figure and its bar. */
++  tight: 6,
+   sm: 8,
+   md: 16,
+   lg: 24,
+@@ -56,6 +60,10 @@ export const Size = {
+   weekBlockGap: 16,
+   /** Habits list: width of the little rate bar under the percentage. */
+   rateBarWidth: 52,
++  /** Month tab: width of the Monthly/Weekly switch. */
++  segmented: 176,
++  /** Section-header month arrows / sort button. */
++  sectionButton: 40,
+   /** Hour picker wheel: row height and number of visible rows. */
+   pickerRow: 44,
+   pickerRows: 5,
+@@ -67,6 +75,38 @@ export const Size = {
+   chartBar: 18,
+ } as const;
+ 
++/** Font weights (React Native wants strings). */
++export const Weight = {
++  regular: '400',
++  medium: '500',
++  bold: '700',
++} as const;
++
++/**
++ * Text styles, copied from the Figma file (every text layer uses one of these). `tracking` is the
++ * Figma letter spacing (% of size) converted to px. Fonts: Noto Sans KR in Figma = Android's
++ * system Korean font, so no font family is set; the 24px display uses the system default.
++ * `src/theme/index.ts` maps these onto Paper's variants, so components use `variant`, not sizes.
++ */
++export const Type = {
++  /** 12/14 Medium: day numbers, meta text, small labels. */
++  label: { size: 12, line: 14, weight: Weight.medium, tracking: -0.06 },
++  /** 13/18 Regular: body, segmented labels, secondary text. */
++  body: { size: 13, line: 18, weight: Weight.regular, tracking: -0.13 },
++  /** 13/18 Bold: selected / emphasised body. */
++  bodyStrong: { size: 13, line: 18, weight: Weight.bold, tracking: -0.13 },
++  /** 15/20 Regular: habit names. */
++  name: { size: 15, line: 20, weight: Weight.regular, tracking: -0.225 },
++  /** 16/22 Medium: app bar titles, streak lengths. */
++  title: { size: 16, line: 22, weight: Weight.medium, tracking: -0.24 },
++  /** 18/24 Medium: selected row of the hour wheel. */
++  heading: { size: 18, line: 24, weight: Weight.medium, tracking: 0 },
++  /** 24/32 Medium: screen titles and big figures. */
++  display: { size: 24, line: 32, weight: Weight.medium, tracking: -0.48 },
++  /** Category emoji in the category dialog. */
++  emoji: { size: 20, line: 26, weight: Weight.regular, tracking: 0 },
++} as const;
++
+ export const Opacity = {
+   disabled: 0.38,
+   secondaryText: 0.7,
+diff --git a/src/theme/index.ts b/src/theme/index.ts
+index 142a2f1..2a4d575 100755
+--- a/src/theme/index.ts
++++ b/src/theme/index.ts
+@@ -5,7 +5,9 @@
+  * Spacing/radius/sizes live in `src/constants/theme.ts`.
+  */
+ import { DarkTheme, DefaultTheme, type Theme as NavigationTheme } from 'expo-router';
+-import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
++import { MD3DarkTheme, MD3LightTheme, type MD3Theme, type MD3TypescaleKey } from 'react-native-paper';
++
++import { Type } from '@/constants/theme';
+ 
+ const light = {
+   ink: '#111111',
+@@ -25,11 +27,35 @@ const dark = {
+   rule: '#2E2E2B',
+ } as const;
+ 
++type TypeStyle = (typeof Type)[keyof typeof Type];
++
++/** Paper variant = Figma text style (see `Type`); keeps Paper's font family. */
++function withType(base: MD3Theme['fonts'], key: `${MD3TypescaleKey}`, s: TypeStyle) {
++  return { ...base[key as MD3TypescaleKey], fontSize: s.size, lineHeight: s.line, fontWeight: s.weight, letterSpacing: s.tracking };
++}
++
++function typography(f: MD3Theme['fonts']): MD3Theme['fonts'] {
++  return {
++    ...f,
++    headlineSmall: withType(f, 'headlineSmall', Type.display),
++    titleLarge: withType(f, 'titleLarge', Type.heading),
++    titleMedium: withType(f, 'titleMedium', Type.title),
++    titleSmall: withType(f, 'titleSmall', Type.bodyStrong),
++    labelLarge: withType(f, 'labelLarge', Type.body),
++    labelMedium: withType(f, 'labelMedium', Type.label),
++    labelSmall: withType(f, 'labelSmall', Type.label),
++    bodyLarge: withType(f, 'bodyLarge', Type.name),
++    bodyMedium: withType(f, 'bodyMedium', Type.body),
++    bodySmall: withType(f, 'bodySmall', Type.body),
++  };
++}
++
+ function monochrome(base: MD3Theme, p: typeof light | typeof dark): MD3Theme {
+   return {
+     ...base,
+     // Paper multiplies this for buttons (x5), segments (x5) and dialogs (x7): 0 = square corners.
+     roundness: 0,
++    fonts: typography(base.fonts),
+     colors: {
+       ...base.colors,
+       primary: p.ink,

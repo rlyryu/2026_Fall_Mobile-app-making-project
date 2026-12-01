@@ -81,6 +81,14 @@ export function getReportRates(
   };
 }
 
+/**
+ * The single headline rate of a report: day-based habits when there are any, else the
+ * times-per-week habits (days and weeks are never added together).
+ */
+export function primaryRate(rates: ReportRates): Rate {
+  return rates.hasDaily ? rates.daily : rates.weekly;
+}
+
 export interface WeeklyGoal<H extends HabitWithId = HabitWithId> {
   habit: H;
   completedDays: number;

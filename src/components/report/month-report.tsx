@@ -1,30 +1,33 @@
 import { format } from 'date-fns';
-import { useMemo } from 'react';
+import { type ReactNode, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import { useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
-import { Spacing } from '@/constants/theme';
+import { Border, Size, Spacing } from '@/constants/theme';
 import { useReportData } from '@/hooks/use-report-data';
 import { useSettings } from '@/hooks/use-settings';
-import { buildMonthWeeks, getReportRates } from '@/lib/calendar';
+import { buildMonthWeeks, getReportRates, primaryRate } from '@/lib/calendar';
 import { addMonths, getMonthRange, type ISOMonth, parseISODate } from '@/lib/date';
 import type { ISODate } from '@/lib/types';
 
 import { ReportHeader } from './report-header';
 import { WeekBlock } from './week-block';
-import { WeekdayRow } from './weekday-row';
 
 interface Props {
   month: ISOMonth;
   currentMonth: ISOMonth;
   today: ISODate;
   onChangeMonth: (month: ISOMonth) => void;
+  /** Monthly/weekly switch row, shown under the period navigation. */
+  toggle?: ReactNode;
 }
 
 /** Monthly report: the month as stacked week blocks. */
-export function MonthReport({ month, currentMonth, today, onChangeMonth }: Props) {
+export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle }: Props) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const { settings, dateLocale } = useSettings();
   const { weekStart } = settings;
   const { start, end } = getMonthRange(month);
@@ -42,6 +45,7 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth }: Props
   return (
     <View style={styles.screen}>
       <ReportHeader
+        variant="month"
         label={format(parseISODate(start), t('dateFormat.month'), { locale: dateLocale })}
         prevLabel={t('report.prevMonth')}
         nextLabel={t('report.nextMonth')}
@@ -49,8 +53,8 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth }: Props
         onPrev={() => onChangeMonth(addMonths(month, -1))}
         onNext={() => onChangeMonth(addMonths(month, 1))}
         rates={view?.rates}
+        toggle={toggle}
       />
-      <WeekdayRow weekStart={weekStart} />
 
       {data === undefined || view === undefined ? (
         <View style={styles.center}>
@@ -60,16 +64,27 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth }: Props
         <EmptyState title={t('report.emptyMonth')} icon="calendar-month-outline" />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          {view.weeks.map((week) => (
-            <WeekBlock
-              key={week[0].date}
-              week={week}
-              habits={data.habits}
-              logs={data.logs}
-              today={today}
-              weekStart={weekStart}
-            />
-          ))}
+          {view.weeks.map((week, i) => {
+            const days = week.filter((d) => d.inMonth);
+            const weekRate = primaryRate(
+              getReportRates(data.habits, data.logs, days[0].date, days[days.length - 1].date, today, weekStart),
+            );
+            return (
+              <View key={week[0].date} style={styles.week}>
+                {/* A line between weeks (none above the first). */}
+                {i > 0 ? <View style={[styles.divider, { backgroundColor: theme.colors.outlineVariant }]} /> : null}
+                <WeekBlock
+                  week={week}
+                  habits={data.habits}
+                  logs={data.logs}
+                  today={today}
+                  weekStart={weekStart}
+                  weekNumber={i + 1}
+                  pct={weekRate.pct}
+                />
+              </View>
+            );
+          })}
         </ScrollView>
       )}
     </View>
@@ -79,5 +94,7 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth }: Props
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  content: { paddingBottom: Spacing.lg },
+  content: { gap: Size.weekBlockGap, paddingBottom: Spacing.md },
+  week: { gap: Size.weekBlockGap },
+  divider: { height: Border.width, marginHorizontal: Spacing.md },
 });

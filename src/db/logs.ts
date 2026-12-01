@@ -19,6 +19,12 @@ export async function listLogsInRange(
   return rows.map(rowToHabitLog);
 }
 
+/** Every log (for CSV export), oldest first. */
+export async function listAllLogs(db: SQLiteDatabase): Promise<HabitLog[]> {
+  const rows = await db.getAllAsync<HabitLogRow>('SELECT * FROM habit_logs ORDER BY date, habit_id');
+  return rows.map(rowToHabitLog);
+}
+
 /** Every log of one habit (for streaks and history on the detail screen). */
 export async function listLogsForHabit(db: SQLiteDatabase, habitId: number): Promise<HabitLog[]> {
   const rows = await db.getAllAsync<HabitLogRow>(
@@ -45,6 +51,38 @@ export async function setLogValue(
     value,
     Date.now(),
   );
+  notifyDbChanged();
+}
+
+/**
+ * Writes an auto-check result (source = 'auto'). Never overwrites a manual record: if the user
+ * already checked or unchecked that day by hand, the manual row wins and nothing changes.
+ * Returns whether a row was written.
+ */
+export async function setAutoLog(
+  db: SQLiteDatabase,
+  habitId: number,
+  date: ISODate,
+  value: number,
+): Promise<boolean> {
+  const result = await db.runAsync(
+    `INSERT INTO habit_logs (habit_id, date, value, source, updated_at)
+     VALUES (?, ?, ?, 'auto', ?)
+     ON CONFLICT (habit_id, date) DO UPDATE SET
+       value = excluded.value, updated_at = excluded.updated_at
+     WHERE habit_logs.source = 'auto'`,
+    habitId,
+    date,
+    value,
+    Date.now(),
+  );
+  if (result.changes > 0) notifyDbChanged();
+  return result.changes > 0;
+}
+
+/** Removes only the auto-check records of `date` (manual records are kept). Used by the demo panel. */
+export async function deleteAutoLogs(db: SQLiteDatabase, date: ISODate): Promise<void> {
+  await db.runAsync("DELETE FROM habit_logs WHERE date = ? AND source = 'auto'", date);
   notifyDbChanged();
 }
 

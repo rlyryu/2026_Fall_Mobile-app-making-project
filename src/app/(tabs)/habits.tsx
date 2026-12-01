@@ -7,7 +7,9 @@ import { IconButton, useTheme } from 'react-native-paper';
 import { EmptyState } from '@/components/common/empty-state';
 import { type CategoryTab, CategoryTabs } from '@/components/habits/category-tabs';
 import { HabitListRow } from '@/components/habits/habit-list-row';
+import { RateMeter } from '@/components/habits/rate-meter';
 import { Spacing } from '@/constants/theme';
+import { useHabitStats } from '@/hooks/use-habit-stats';
 import { useCategories, useHabits } from '@/hooks/use-habits';
 import { groupByCategory } from '@/lib/grouping';
 
@@ -17,6 +19,7 @@ export default function HabitsScreen() {
   const navigation = useNavigation();
   const habits = useHabits({ archived: false });
   const categories = useCategories();
+  const stats = useHabitStats(habits);
   const [selectedId, setSelectedId] = useState<number | null>(null); // null = All
 
   useLayoutEffect(() => {
@@ -24,7 +27,7 @@ export default function HabitsScreen() {
       headerRight: () => (
         <View style={styles.headerActions}>
           <IconButton
-            icon="shape-outline"
+            icon="folder-outline"
             accessibilityLabel={t('habits.manageCategories')}
             onPress={() => router.push('/categories')}
           />
@@ -77,6 +80,17 @@ export default function HabitsScreen() {
               <HabitListRow
                 habit={item}
                 emoji={item.categoryId === null ? null : emojiById.get(item.categoryId)}
+                right={
+                  stats?.[item.id] ? (
+                    <RateMeter
+                      pct={stats[item.id].monthRate.pct}
+                      emptyLabel={t('report.rateNone')}
+                      accessibilityLabel={t('habitDetail.monthRate', {
+                        pct: stats[item.id].monthRate.pct === null ? t('report.rateNone') : `${stats[item.id].monthRate.pct}%`,
+                      })}
+                    />
+                  ) : null
+                }
                 onPress={() => router.push({ pathname: '/habit/[id]', params: { id: String(item.id) } })}
               />
             )}
