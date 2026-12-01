@@ -36,6 +36,15 @@ export function buildWeekDays(date: ISODate, weekStart: WeekStart): CalendarDay[
   return getWeekDates(date, weekStart).map((d) => ({ date: d, inMonth: true }));
 }
 
+/**
+ * "Week N" of the weekly report: the position, as in the monthly report, of the week starting
+ * on `start` within the month of that first day (a week belongs to the month it starts in).
+ */
+export function getWeekNumberInMonth(start: ISODate, weekStart: WeekStart): number {
+  const weeks = buildMonthWeeks(getMonthOf(start), weekStart);
+  return weeks.findIndex((week) => week[0].date === getWeekStart(start, weekStart)) + 1;
+}
+
 /** Whether a habit is active on at least one day of `from..to`. */
 export function isActiveInRange(
   habit: Pick<HabitRule, 'startDate' | 'archivedAt'>,

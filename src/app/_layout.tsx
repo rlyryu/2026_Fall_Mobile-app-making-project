@@ -6,7 +6,9 @@ import { useEffect, useMemo } from 'react';
 import { Button, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { StackHeader } from '@/components/common/app-bar';
 import { Spacing, Weight } from '@/constants/theme';
 import { initDatabase } from '@/db/migrations';
 import i18n from '@/i18n';
@@ -40,14 +42,25 @@ function ThemedStack() {
     () => createAppTheme({ accent: accentColor, background: backgroundColor, systemDark }),
     [accentColor, backgroundColor, systemDark],
   );
+  const insets = useSafeAreaInsets();
+  const screen = { backgroundColor: theme.paper.colors.background };
 
   return (
     <PaperProvider theme={theme.paper}>
       <ThemeProvider value={theme.navigation}>
         {/* A custom background can be dark while the system is light, so don't use "auto". */}
         <StatusBar style={theme.paper.dark ? 'light' : 'dark'} />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack
+          screenOptions={{
+            header: (props) => <StackHeader {...props} />,
+            // Android draws edge to edge: keep every pushed screen above the system navigation
+            // bar, so bottom buttons and the last rows are never hidden behind it.
+            contentStyle: { ...screen, paddingBottom: insets.bottom },
+          }}>
+          {/* The tab bar handles the bottom inset itself. */}
+          <Stack.Screen name="(tabs)" options={{ headerShown: false, contentStyle: screen }} />
+          {/* Detail draws its own top row, which scrolls with the content. */}
+          <Stack.Screen name="habit/[id]" options={{ headerShown: false }} />
           <Stack.Screen name="habit/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="habit/[id]/edit" options={{ presentation: 'modal' }} />
         </Stack>

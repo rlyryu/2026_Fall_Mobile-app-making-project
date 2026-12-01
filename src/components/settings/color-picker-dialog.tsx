@@ -29,6 +29,8 @@ export function ColorPickerDialog({ title, value, against, history, onDismiss, o
   const [color, setColor] = useState(value);
   const hardToRead = contrastRatio(color, against) < MIN_READABLE_CONTRAST;
   const frame = { borderWidth: Border.width, borderColor: theme.colors.outline, borderRadius: Radius.sm };
+  // The gradient panel and hue strip are outlined in ink.
+  const gradientFrame = { ...frame, borderColor: theme.colors.onSurface };
 
   return (
     <Portal>
@@ -43,15 +45,15 @@ export function ColorPickerDialog({ title, value, against, history, onDismiss, o
             thumbSize={Size.colorSlider}
             onCompleteJS={({ hex }) => setColor(normalizeHexColor(hex) ?? value)}
             style={styles.content}>
-            <Panel1 style={[styles.panel, { borderRadius: Radius.sm }]} />
-            <HueSlider style={{ borderRadius: Radius.sm }} />
+            <Panel1 style={[styles.panel, gradientFrame]} />
+            <HueSlider style={gradientFrame} />
           </ColorPicker>
 
           <View style={styles.history}>
             <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
               {t('settings.colorHistory')}
             </Text>
-            <View style={styles.row}>
+            <View style={styles.chips}>
               {/* A fixed number of slots; unused ones stay dashed. */}
               {Array.from({ length: COLOR_HISTORY_SIZE }, (_, i) => {
                 const past = history[i];
@@ -63,7 +65,8 @@ export function ColorPickerDialog({ title, value, against, history, onDismiss, o
                       picker.current?.setColor(past);
                       setColor(past);
                     }}
-                    hitSlop={Spacing.sm}
+                    // Vertical only: sideways slop would overlap the neighbouring chip.
+                    hitSlop={{ top: Spacing.sm, bottom: Spacing.sm }}
                     accessibilityRole="button"
                     accessibilityLabel={t('settings.colorFromHistory', { color: past })}
                     accessibilityState={{ selected: past === color }}
@@ -101,6 +104,7 @@ const styles = StyleSheet.create({
   panel: { height: Size.colorPanel },
   history: { gap: Spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
+  chips: { flexDirection: 'row', gap: Spacing.xs },
   square: { width: Size.colorChip, height: Size.colorChip },
   empty: { borderStyle: 'dashed' },
   spacer: { flex: 1 },

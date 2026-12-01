@@ -91,6 +91,7 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
   (days) and weekly_count habits (weeks) as two separate rates.
 - **Home** shows today. `‹ ›` can step back to fix past records, but the picked day resets to today when
   the tab loses focus or the app goes to the background. Report cells are view-only (no jump to a day).
+- **Tapping a habit's name** opens its detail everywhere (`openHabit`). On Home only the checkbox checks.
 
 ## Notifications and export
 
@@ -140,6 +141,10 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
   calendar's gallery toggle shows photos on done days instead of the hatch. Files without a record are swept
   on launch and after deleting a habit.
 - **Font:** the system font (Noto Sans KR on Android). A custom Korean font was tried and rolled back.
+- **Headers and system bars:** no platform header bar. Pushed screens get the flat `StackHeader`
+  (`components/common/app-bar.tsx`) and a bottom inset from the root Stack's `screenOptions`; set only
+  `title` / `headerLeft` / `headerRight` per screen. Habit detail draws its own `AppBar` inside the scroll
+  view. A screen that hides the header must add the top inset itself.
 - **No emoji-capable characters as icons** (arrows etc. render as color emoji on some phones); use icons.
 - **No chart libraries.** Draw bars and progress with plain `View`s.
 - **Accessibility:**

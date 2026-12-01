@@ -1,10 +1,12 @@
 import { format } from 'date-fns';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { IconButton, Text, useTheme } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppBar, AppBarButton, BackButton } from '@/components/common/app-bar';
 import { EmptyState } from '@/components/common/empty-state';
 import { CalendarGrid } from '@/components/habit-detail/calendar-grid';
 import { type BarDatum, MonthBarChart } from '@/components/habit-detail/month-bar-chart';
@@ -39,6 +41,7 @@ import { photoUri } from '@/photos/store';
 export default function HabitDetailScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const { settings, dateLocale } = useSettings();
   const { weekStart } = settings;
   const today = useLogicalToday();
@@ -69,37 +72,39 @@ export default function HabitDetailScreen() {
     };
   }, [data, currentMonth, period, today, weekStart]);
 
-  const header = (
-    <Stack.Screen
-      options={{
-        title: t('habitDetail.title'),
-        headerRight: data
-          ? () => (
-              <IconButton
-                icon="pencil-outline"
-                accessibilityLabel={t('habitDetail.edit')}
-                onPress={() => router.push(`/habit/${habitId}/edit`)}
-              />
-            )
-          : undefined,
-      }}
+  // No header bar: just back and edit, scrolling away with the content (see the design).
+  const appBar = (
+    <AppBar
+      left={<BackButton />}
+      right={
+        data ? (
+          <AppBarButton
+            icon="pencil-outline"
+            label={t('habitDetail.edit')}
+            onPress={() => router.push(`/habit/${habitId}/edit`)}
+          />
+        ) : null
+      }
     />
   );
+  const screen = [styles.screen, { backgroundColor: theme.colors.background, paddingTop: insets.top }];
 
   if (data === undefined || stats === undefined) {
     return (
-      <View style={[styles.center, { backgroundColor: theme.colors.background }]}>
-        {header}
-        <ActivityIndicator accessibilityLabel={t('common.loading')} />
+      <View style={screen}>
+        {appBar}
+        <View style={styles.center}>
+          <ActivityIndicator accessibilityLabel={t('common.loading')} />
+        </View>
       </View>
     );
   }
   if (data === null) {
     return (
-      <>
-        {header}
+      <View style={screen}>
+        {appBar}
         <EmptyState title={t('habitForm.notFound')} icon="alert-circle-outline" />
-      </>
+      </View>
     );
   }
 
@@ -161,10 +166,9 @@ export default function HabitDetailScreen() {
   const photoFor = (date: ISODate) => (photos[date] ? photoUri(photos[date]) : undefined);
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={styles.content}>
-      {header}
+    <View style={screen}>
+    <ScrollView contentContainerStyle={styles.content}>
+      {appBar}
 
       {/* Category above the name (no subtitle) */}
       <View style={styles.intro}>
@@ -269,10 +273,12 @@ export default function HabitDetailScreen() {
         )}
       </View>
     </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  screen: { flex: 1 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   content: { paddingBottom: Spacing.xl },
   intro: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.sm + Spacing.xs, gap: Spacing.hair },

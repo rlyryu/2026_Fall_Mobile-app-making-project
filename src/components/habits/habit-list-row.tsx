@@ -12,12 +12,14 @@ interface Props {
   onPress?: () => void;
   /** Extra line under the name (e.g. archived date). */
   note?: string;
-  /** Trailing actions (e.g. restore/delete in the archive). */
+  /** Trailing display inside the row (e.g. the month rate). */
   right?: ReactNode;
+  /** Trailing buttons beside the row (e.g. restore/delete in the archive), outside `onPress`. */
+  actions?: ReactNode;
 }
 
 /** One habit in the Habits list: emoji + name. No subtitle; details live in the habit detail screen. */
-export function HabitListRow({ habit, emoji, onPress, note, right }: Props) {
+export function HabitListRow({ habit, emoji, onPress, note, right, actions }: Props) {
   const theme = useTheme();
   const secondary = { color: theme.colors.onSurfaceVariant, opacity: Opacity.secondaryText };
 
@@ -45,6 +47,16 @@ export function HabitListRow({ habit, emoji, onPress, note, right }: Props) {
   );
 
   const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
+  if (actions) {
+    return (
+      <View style={[rowStyle, styles.withActions]}>
+        <TouchableRipple onPress={onPress} accessibilityRole="button" style={styles.main}>
+          {content}
+        </TouchableRipple>
+        {actions}
+      </View>
+    );
+  }
   return onPress ? (
     <TouchableRipple onPress={onPress} accessibilityRole="button" style={rowStyle}>
       {content}
@@ -64,6 +76,8 @@ const styles = StyleSheet.create({
   },
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   body: { flex: 1, gap: Spacing.hair },
+  withActions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
+  main: { flex: 1 },
   nameLine: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: { flexShrink: 1 },
   emoji: { fontSize: Type.name.size, lineHeight: Type.name.line },

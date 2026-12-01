@@ -6,6 +6,7 @@ import { Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { openHabit } from '@/components/common/open-habit';
 import { ProgressBar } from '@/components/common/progress-bar';
 import { DateHeader } from '@/components/today/date-header';
 import { HabitRow } from '@/components/today/habit-row';
@@ -90,6 +91,7 @@ export default function HomeScreen() {
                   }
                   hasPhoto={!!photos?.[item.habit.id]}
                   onPhoto={() => setPhotoFor(item)}
+                  onOpen={() => openHabit(item.habit.id)}
                   onToggle={() => void actions.toggleCheck(item)}
                   onStep={(direction) => void actions.step(item, direction)}
                   onEditValue={() => setEditing(item)}

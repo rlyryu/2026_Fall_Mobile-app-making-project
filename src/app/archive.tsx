@@ -6,6 +6,7 @@ import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-nati
 import { IconButton, useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
+import { openHabit } from '@/components/common/open-habit';
 import { HabitListRow } from '@/components/habits/habit-list-row';
 import { Spacing } from '@/constants/theme';
 import { deleteHabit, restoreHabit } from '@/db/habits';
@@ -65,7 +66,8 @@ export default function ArchiveScreen() {
                     })
                   : undefined
               }
-              right={
+              onPress={() => openHabit(item.id)}
+              actions={
                 <View style={styles.actions}>
                   <IconButton
                     icon="restore"

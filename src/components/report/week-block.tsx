@@ -1,9 +1,10 @@
 import { format } from 'date-fns';
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { DayStateMark } from '@/components/common/day-state-mark';
+import { openHabit } from '@/components/common/open-habit';
 import { Size, Spacing, Weight } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import type { CalendarDay } from '@/lib/calendar';
@@ -18,15 +19,15 @@ interface Props {
   logs: LogsByHabit;
   today: ISODate;
   weekStart: WeekStart;
-  /** Monthly report only: "Week 2" with the week's rate at the right. */
+  /** Header "Week 2" with the week's rate at the right (monthly and weekly report). */
   weekNumber?: number;
   pct?: number | null;
 }
 
 /**
- * One week of the report: a header (monthly report only), the weekday over date for each
- * column, then one row per habit. No rules or aggregates: just the day marks. Everything is
- * view-only. Days with `inMonth: false` are left blank.
+ * One week of the report: a header, the weekday over date for each
+ * column, then one row per habit. No rules or aggregates: just the day marks. A habit name
+ * opens its detail; the day cells are view-only. Days with `inMonth: false` are left blank.
  */
 export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pct }: Props) {
   const { t } = useTranslation();
@@ -76,11 +77,15 @@ export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pc
       {/* One row per habit */}
       {habits.map((h) => (
         <View key={h.id} style={styles.row}>
-          <View style={styles.nameCell}>
+          <Pressable
+            onPress={() => openHabit(h.id)}
+            accessibilityRole="button"
+            accessibilityLabel={t('habits.openDetail', { name: h.name })}
+            style={[styles.nameCell, styles.nameButton]}>
             <Text variant="labelMedium" numberOfLines={1}>
               {h.name}
             </Text>
-          </View>
+          </Pressable>
           {week.map((d) => {
             if (!d.inMonth) return <View key={d.date} style={styles.cell} />;
             const state = getDayState(h, d.date, logs[h.id] ?? {}, today, weekStart);
@@ -110,6 +115,7 @@ const styles = StyleSheet.create({
   // Square cells sit close together (gap); the habit-name column takes the remaining width.
   row: { flexDirection: 'row', alignItems: 'center', gap: Size.monthCellGap },
   nameCell: { flex: 1, minWidth: Size.monthNameColumn },
+  nameButton: { height: Size.monthCell, justifyContent: 'center' },
   cell: { width: Size.monthCell, height: Size.monthCell, alignItems: 'center', justifyContent: 'center' },
   dayHeader: { width: Size.monthCell, alignItems: 'center' },
   bold: { fontWeight: Weight.bold },

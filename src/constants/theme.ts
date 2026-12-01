@@ -42,6 +42,7 @@ export const Size = {
   /** Progress lines are thin on purpose. */
   progressBar: 2,
   tabIcon: 24,
+  appBarIcon: 22,
   /** Trailing chevron in settings rows. */
   chevron: 24,
   /** Monochrome switch: square track and knob. */

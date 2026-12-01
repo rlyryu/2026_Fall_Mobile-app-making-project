@@ -4,6 +4,7 @@ const en: Translation = {
   common: {
     save: 'Save',
     cancel: 'Cancel',
+    back: 'Back',
     delete: 'Delete',
     add: 'Add',
     ok: 'OK',
@@ -53,6 +54,7 @@ const en: Translation = {
     add: 'Add habit',
     archive: 'Archive',
     manageCategories: 'Manage categories',
+    openDetail: 'Open {{name}}',
     recurrenceDaily: 'Every day',
     recurrenceWeekdays: 'Weekly · {{days}}',
     recurrenceBiweekly: 'Every other week · {{days}}',

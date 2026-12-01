@@ -2,8 +2,9 @@ import { router, Stack } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, IconButton, TextInput, useTheme } from 'react-native-paper';
+import { Button, TextInput, useTheme } from 'react-native-paper';
 
+import { AppBarButton } from '@/components/common/app-bar';
 import { Border, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import type { GoalDirection, HabitType, IsoWeekday, RecurrenceType } from '@/lib/types';
@@ -79,9 +80,7 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
       <Stack.Screen
         options={{
           title,
-          headerLeft: () => (
-            <IconButton icon="close" accessibilityLabel={t('common.cancel')} onPress={() => router.back()} />
-          ),
+          headerLeft: () => <AppBarButton icon="close" label={t('common.cancel')} onPress={() => router.back()} />,
         }}
       />
       <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>

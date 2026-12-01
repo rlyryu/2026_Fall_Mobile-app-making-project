@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { IconButton, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { CheckMark } from '@/components/common/check-mark';
@@ -19,9 +19,12 @@ interface Props {
   streak?: { count: number; label: string };
   hasPhoto: boolean;
   onPhoto: () => void;
+  /** Open the habit's detail (tapping the name). */
+  onOpen: () => void;
 }
 
-export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto, onPhoto }: Props) {
+/** One Home row. The checkbox checks; the name side opens the habit's detail. */
+export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto, onPhoto, onOpen }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { habit, state, week } = item;
@@ -57,18 +60,26 @@ export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto
 
   const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
 
+  const openLabel = t('habits.openDetail', { name: habit.name });
+
   if (habit.type === 'check') {
     return (
       <View style={[rowStyle, styles.checkRow]}>
-        {/* The camera sits beside the checkbox, not inside it, so both stay reachable. */}
+        {/* Three separate targets side by side: check, open detail, photo. */}
         <TouchableRipple
           onPress={onToggle}
           accessibilityRole="checkbox"
           accessibilityState={{ checked: done }}
-          accessibilityLabel={streak ? `${habit.name}, ${streak.label}` : habit.name}
+          accessibilityLabel={habit.name}
           style={styles.toggle}>
+          <CheckMark checked={done} color={ink} />
+        </TouchableRipple>
+        <TouchableRipple
+          onPress={onOpen}
+          accessibilityRole="button"
+          accessibilityLabel={streak ? `${openLabel}, ${streak.label}` : openLabel}
+          style={styles.open}>
           <View style={styles.content}>
-            <CheckMark checked={done} color={ink} />
             <View style={styles.body}>
               {nameLine}
               {weekLine}
@@ -98,7 +109,9 @@ export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto
       <View style={styles.content}>
         <CheckMark checked={done} color={ink} ratio={atMost ? undefined : q.ratio} />
         <View style={styles.body}>
-          {nameLine}
+          <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={openLabel}>
+            {nameLine}
+          </Pressable>
           {/* Beside the stepper there is no room, so streak and camera go under the name. */}
           <View style={styles.meta}>
             {streakCount}
@@ -157,7 +170,9 @@ const styles = StyleSheet.create({
   content: { flexDirection: 'row', alignItems: 'center', gap: Spacing.md },
   // The 48px camera button supplies the right and vertical padding itself.
   checkRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 0, paddingRight: Spacing.xs, paddingVertical: 0 },
-  toggle: { flex: 1, minHeight: Size.touch + Spacing.sm, justifyContent: 'center', paddingLeft: Spacing.md, paddingVertical: Spacing.sm },
+  // md + 24px box + sm = a 48px wide, full-height checkbox target.
+  toggle: { alignSelf: 'stretch', justifyContent: 'center', paddingLeft: Spacing.md, paddingRight: Spacing.sm },
+  open: { flex: 1, minHeight: Size.touch + Spacing.sm, justifyContent: 'center', paddingLeft: Spacing.sm, paddingVertical: Spacing.sm },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   body: { flex: 1, gap: Spacing.xs },
   stepper: { flexDirection: 'row', alignItems: 'center' },

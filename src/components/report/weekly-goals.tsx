@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
+import { openHabit } from '@/components/common/open-habit';
 import { ProgressBar } from '@/components/common/progress-bar';
 import { Spacing, Weight } from '@/constants/theme';
 import type { WeeklyGoal } from '@/lib/calendar';
@@ -28,10 +29,11 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
         const progress = t('report.goalProgress', { done: completedDays, target });
         const resultText = t(RESULT_KEY[result]);
         return (
-          <View
+          <Pressable
             key={habit.id}
             style={styles.goal}
-            accessible
+            onPress={() => openHabit(habit.id)}
+            accessibilityRole="button"
             accessibilityLabel={t('report.goalA11y', {
               name: habit.name,
               done: completedDays,
@@ -50,7 +52,7 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
               </Text>
             </View>
             <ProgressBar ratio={ratio} color={theme.colors.onSurface} />
-          </View>
+          </Pressable>
         );
       })}
     </View>

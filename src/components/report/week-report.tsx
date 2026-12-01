@@ -7,7 +7,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { Spacing } from '@/constants/theme';
 import { useReportData } from '@/hooks/use-report-data';
 import { useSettings } from '@/hooks/use-settings';
-import { buildWeekDays, getReportRates, getWeeklyGoals } from '@/lib/calendar';
+import { buildWeekDays, getReportRates, getWeeklyGoals, getWeekNumberInMonth, primaryRate } from '@/lib/calendar';
 import { addDays, compareISODate, parseISODate } from '@/lib/date';
 import type { ISODate } from '@/lib/types';
 import { getWeekRange, getWeekStart } from '@/lib/week';
@@ -67,7 +67,15 @@ export function WeekReport({ anchor, today, onChangeAnchor, toggle }: Props) {
         <EmptyState title={t('report.emptyWeek')} icon="calendar-week-outline" />
       ) : (
         <ScrollView contentContainerStyle={styles.content}>
-          <WeekBlock week={view.days} habits={data.habits} logs={data.logs} today={today} weekStart={weekStart} />
+          <WeekBlock
+            week={view.days}
+            habits={data.habits}
+            logs={data.logs}
+            today={today}
+            weekStart={weekStart}
+            weekNumber={getWeekNumberInMonth(start, weekStart)}
+            pct={primaryRate(view.rates).pct}
+          />
           <WeeklyGoals goals={view.goals} />
         </ScrollView>
       )}

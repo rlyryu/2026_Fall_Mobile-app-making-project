@@ -3,6 +3,7 @@ const ko = {
   common: {
     save: '저장',
     cancel: '취소',
+    back: '뒤로',
     delete: '삭제',
     add: '추가',
     ok: '확인',
@@ -52,6 +53,7 @@ const ko = {
     add: '습관 추가',
     archive: '보관함',
     manageCategories: '카테고리 관리',
+    openDetail: '{{name}} 상세 보기',
     recurrenceDaily: '매일',
     recurrenceWeekdays: '매주 {{days}}',
     recurrenceBiweekly: '격주 {{days}}',

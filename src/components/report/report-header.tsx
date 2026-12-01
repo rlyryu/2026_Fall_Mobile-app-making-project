@@ -4,7 +4,7 @@ import { StyleSheet, View } from 'react-native';
 import { IconButton, Text, useTheme } from 'react-native-paper';
 
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Border, Opacity, Size, Spacing } from '@/constants/theme';
+import { Opacity, Size, Spacing } from '@/constants/theme';
 import { type ReportRates, primaryRate } from '@/lib/calendar';
 import type { Rate } from '@/lib/stats';
 
@@ -26,7 +26,6 @@ interface Props {
 /** Period navigation, the monthly/weekly switch row, then the period's completion. */
 export function ReportHeader({ variant, label, prevLabel, nextLabel, canGoNext, onPrev, onNext, rates, toggle }: Props) {
   const { t } = useTranslation();
-  const theme = useTheme();
 
   return (
     <View>
@@ -46,7 +45,7 @@ export function ReportHeader({ variant, label, prevLabel, nextLabel, canGoNext, 
       {toggle}
       {rates && variant === 'month' ? <Summary rate={primaryRate(rates)} /> : null}
       {rates && variant === 'week' ? (
-        <View style={[styles.lines, { borderBottomColor: theme.colors.outlineVariant }]}>
+        <View style={styles.lines}>
           {rates.hasDaily ? (
             <RateLine label={t('report.dailyRate')} rate={rates.daily} detailKey="report.rateDays" />
           ) : null}
@@ -124,13 +123,14 @@ const styles = StyleSheet.create({
   icon: { width: Size.touch, height: Size.touch, margin: 0 },
   summary: { paddingHorizontal: Spacing.md, paddingBottom: Spacing.md, gap: Spacing.tight },
   summaryCount: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
+  // No rule under the rates: the week's calendar follows directly.
   lines: {
     paddingHorizontal: Spacing.md,
-    paddingBottom: Spacing.sm,
-    gap: Spacing.sm,
-    borderBottomWidth: Border.width,
+    paddingTop: Spacing.sm + Spacing.xs,
+    paddingBottom: Spacing.md,
+    gap: Spacing.sm + Spacing.xs,
   },
-  rateLine: { gap: Spacing.xs },
+  rateLine: { gap: Spacing.tight },
   rateText: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.sm },
   rateLabel: { flex: 1 },
   pct: { minWidth: Size.pctColumn, textAlign: 'right' },

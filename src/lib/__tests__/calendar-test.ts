@@ -1,5 +1,12 @@
 import { makeRule } from '../__fixtures__/habit-rule';
-import { buildMonthWeeks, buildWeekDays, getReportRates, getWeeklyGoals, isActiveInRange } from '../calendar';
+import {
+  buildMonthWeeks,
+  buildWeekDays,
+  getReportRates,
+  getWeeklyGoals,
+  getWeekNumberInMonth,
+  isActiveInRange,
+} from '../calendar';
 
 describe('buildMonthWeeks', () => {
   // November 2026: Sun 11-01 ... Mon 11-30
@@ -63,6 +70,20 @@ describe('buildWeekDays', () => {
     expect(buildWeekDays('2026-11-14', 'mon')[0].date).toBe('2026-11-09');
     expect(buildWeekDays('2026-11-14', 'mon').at(-1)?.date).toBe('2026-11-15');
     expect(buildWeekDays('2026-11-14', 'sun').every((d) => d.inMonth)).toBe(true);
+  });
+});
+
+describe('getWeekNumberInMonth', () => {
+  it('matches the monthly report numbering', () => {
+    expect(getWeekNumberInMonth('2026-11-01', 'sun')).toBe(1);
+    expect(getWeekNumberInMonth('2026-11-15', 'sun')).toBe(3);
+    expect(getWeekNumberInMonth('2026-11-29', 'sun')).toBe(5);
+  });
+
+  it('counts a week that crosses months in the month it starts in', () => {
+    // Mon 10-26 .. Sun 11-01 is the 5th week of October (monday start)
+    expect(getWeekNumberInMonth('2026-10-26', 'mon')).toBe(5);
+    expect(getWeekNumberInMonth('2026-11-02', 'mon')).toBe(2);
   });
 });
 
