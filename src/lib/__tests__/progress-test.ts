@@ -1,8 +1,8 @@
 import { getWeeklyProgress } from '../progress';
 import { makeRule } from '../__fixtures__/habit-rule';
 
-describe('weekly_count progress', () => {
-  const rule = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 3 });
+describe('weekly goal progress', () => {
+  const rule = makeRule({ weeklyGoal: 3 });
   // Fri 2025-12-26, Sat 12-27, Sun 12-28, then Mon 12-29
   const values = { '2025-12-26': 1, '2025-12-27': 1, '2025-12-28': 1 };
 
@@ -45,8 +45,7 @@ describe('weekly_count progress', () => {
 
   it('uses the per-day completion rule for quantity habits', () => {
     const q = makeRule({
-      recurrenceType: 'weekly_count',
-      timesPerWeek: 2,
+      weeklyGoal: 2,
       type: 'quantity',
       goalValue: 30,
       goalDirection: 'at_least',
@@ -57,8 +56,7 @@ describe('weekly_count progress', () => {
 
   it('ignores logs before start_date and on/after archived_at', () => {
     const r = makeRule({
-      recurrenceType: 'weekly_count',
-      timesPerWeek: 3,
+      weeklyGoal: 3,
       startDate: '2026-11-18',
       archivedAt: '2026-11-21',
     });
@@ -72,7 +70,7 @@ describe('weekly_count progress', () => {
   });
 });
 
-describe('progress for other recurrence types', () => {
+describe('progress without a weekly goal', () => {
   it('weekdays: target is the number of due days in the week', () => {
     const r = makeRule({ recurrenceType: 'weekdays', daysOfWeek: [1, 3, 5] });
     const p = getWeeklyProgress(r, { '2026-11-16': 1, '2026-11-17': 1 }, '2026-11-16', 'mon');

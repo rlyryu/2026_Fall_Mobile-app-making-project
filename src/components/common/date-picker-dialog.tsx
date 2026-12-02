@@ -2,8 +2,9 @@ import { format } from 'date-fns';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Dialog, IconButton, Portal, Text, useTheme } from 'react-native-paper';
+import { Dialog, IconButton, Portal, Text, useTheme } from 'react-native-paper';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import { Border, Size, Spacing, Weight } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import { buildMonthWeeks } from '@/lib/calendar';
@@ -36,7 +37,7 @@ export function DatePickerDialog({ value, today, onDismiss, onSelect }: Props) {
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Content style={styles.content}>
           <View style={[styles.header, { borderBottomColor: theme.colors.outlineVariant }]}>
             <Text variant="titleMedium" accessibilityRole="header" accessibilityLiveRegion="polite">
@@ -95,11 +96,13 @@ export function DatePickerDialog({ value, today, onDismiss, onSelect }: Props) {
             </View>
           ))}
         </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          <Button onPress={() => onSelect(selected)}>{t('common.ok')}</Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            { label: t('common.cancel'), onPress: onDismiss },
+            { label: t('common.ok'), onPress: () => onSelect(selected), primary: true },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }

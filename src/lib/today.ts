@@ -1,7 +1,6 @@
 /** Builds the Today screen's list from raw habits/categories/logs. Pure: no DB, no UI. */
 import { compareISODate, isValidISODate } from './date';
 import { type CategoryGroup, groupByCategory } from './grouping';
-import { getWeeklyProgress, type WeeklyProgress } from './progress';
 import { isHabitDueOn } from './recurrence';
 import { type DayState, getDayState, type LogsByHabit } from './stats';
 import type { Category, Habit, ISODate, WeekStart } from './types';
@@ -11,8 +10,6 @@ export interface TodayItem {
   /** Recorded value for the date, or null when unrecorded. */
   value: number | null;
   state: DayState;
-  /** Only for weekly_count habits: this week's progress. */
-  week: WeeklyProgress | null;
 }
 
 export type TodaySection = CategoryGroup<TodayItem>;
@@ -43,10 +40,6 @@ export function buildTodaySections(
       habit,
       value: values[date] ?? null,
       state: getDayState(habit, date, values, today, weekStart),
-      week:
-        habit.recurrenceType === 'weekly_count'
-          ? getWeeklyProgress(habit, values, date, weekStart)
-          : null,
     };
   };
 

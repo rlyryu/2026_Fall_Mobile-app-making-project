@@ -18,7 +18,7 @@ const draft = (overrides: Partial<HabitDraft> = {}): HabitDraft => ({
   recurrenceType: 'daily',
   recurrenceInterval: 1,
   daysOfWeek: [],
-  timesPerWeek: 3,
+  weeklyGoal: null,
   categoryId: null,
   color: DEFAULT_HABIT_COLOR,
   startDate: '2026-11-14',
@@ -68,10 +68,16 @@ describe('validateHabitDraft', () => {
     expect(validateHabitDraft(draft({ type: 'check', goalValueText: '' })).goalValue).toBeUndefined();
   });
 
-  it.each([0, 8, 2.5])('rejects times per week %p', (timesPerWeek) => {
-    expect(
-      validateHabitDraft(draft({ recurrenceType: 'weekly_count', timesPerWeek })).timesPerWeek,
-    ).toBe('timesPerWeekRange');
+  it.each([0, 8, 2.5])('rejects a weekly goal of %p', (weeklyGoal) => {
+    expect(validateHabitDraft(draft({ weeklyGoal })).weeklyGoal).toBe('weeklyGoalRange');
+  });
+
+  it('allows no weekly goal, and at most one per repeat day', () => {
+    expect(validateHabitDraft(draft({ weeklyGoal: null })).weeklyGoal).toBeUndefined();
+    expect(validateHabitDraft(draft({ weeklyGoal: 7 })).weeklyGoal).toBeUndefined();
+    const twoDays = { recurrenceType: 'weekdays' as const, daysOfWeek: [1 as const, 3 as const] };
+    expect(validateHabitDraft(draft({ ...twoDays, weeklyGoal: 2 })).weeklyGoal).toBeUndefined();
+    expect(validateHabitDraft(draft({ ...twoDays, weeklyGoal: 3 })).weeklyGoal).toBe('weeklyGoalRange');
   });
 
   it('rejects invalid color and start date', () => {
@@ -118,21 +124,16 @@ describe('normalizeHabitDraft', () => {
     ).toBeUndefined();
   });
 
-  it('clears recurrence fields that do not apply', () => {
+  it('clears recurrence fields that do not apply, and keeps the weekly goal', () => {
     const daily = normalizeHabitDraft(
-      draft({ recurrenceType: 'daily', recurrenceInterval: 2, daysOfWeek: [1], timesPerWeek: 4 }),
+      draft({ recurrenceType: 'daily', recurrenceInterval: 2, daysOfWeek: [1], weeklyGoal: 4 }),
     );
-    expect(daily).toMatchObject({ recurrenceInterval: 1, daysOfWeek: [], timesPerWeek: null });
+    expect(daily).toMatchObject({ recurrenceInterval: 1, daysOfWeek: [], weeklyGoal: 4 });
 
     const weekdays = normalizeHabitDraft(
       draft({ recurrenceType: 'weekdays', recurrenceInterval: 2, daysOfWeek: [5, 1, 5] }),
     );
-    expect(weekdays).toMatchObject({ recurrenceInterval: 2, daysOfWeek: [1, 5], timesPerWeek: null });
-
-    const weekly = normalizeHabitDraft(
-      draft({ recurrenceType: 'weekly_count', recurrenceInterval: 2, daysOfWeek: [1], timesPerWeek: 4 }),
-    );
-    expect(weekly).toMatchObject({ recurrenceInterval: 1, daysOfWeek: [], timesPerWeek: 4 });
+    expect(weekdays).toMatchObject({ recurrenceInterval: 2, daysOfWeek: [1, 5], weeklyGoal: null });
   });
 
   it('uppercases color and turns empty unit into null', () => {

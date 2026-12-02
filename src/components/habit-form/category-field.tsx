@@ -1,10 +1,11 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Icon, Menu, Text, useTheme } from 'react-native-paper';
 
 import { CategoryDialog } from '@/components/common/category-dialog';
+import { useDialogs } from '@/components/common/dialogs';
 import { FieldBox } from '@/components/common/field-box';
 import { Border, Size, Spacing } from '@/constants/theme';
 import { createCategory } from '@/db/categories';
@@ -21,6 +22,7 @@ export function CategoryField({ value, onChange }: Props) {
   const theme = useTheme();
   const db = useSQLiteContext();
   const categories = useCategories() ?? [];
+  const dialogs = useDialogs();
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
 
@@ -37,6 +39,8 @@ export function CategoryField({ value, onChange }: Props) {
         visible={open}
         onDismiss={() => setOpen(false)}
         anchorPosition="bottom"
+        // Flat, outlined box (no system-like shadow).
+        elevation={0}
         contentStyle={{ borderWidth: Border.width, borderColor: theme.colors.outline }}
         anchor={
           <FieldBox
@@ -76,7 +80,7 @@ export function CategoryField({ value, onChange }: Props) {
             try {
               onChange(await createCategory(db, name, emoji));
             } catch {
-              Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+              dialogs.notifyError();
             }
           }}
         />

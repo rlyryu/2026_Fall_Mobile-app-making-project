@@ -71,7 +71,7 @@ function inputParams(input: HabitInput) {
     input.recurrenceType,
     input.recurrenceInterval,
     serializeDaysOfWeek(input.daysOfWeek),
-    input.timesPerWeek,
+    input.weeklyGoal,
     input.startDate,
     serializeAutoRule(input.autoRule),
   ] as const;
@@ -81,7 +81,7 @@ export async function createHabit(db: SQLiteDatabase, input: HabitInput): Promis
   const result = await db.runAsync(
     `INSERT INTO habits (
        name, category_id, color, type, goal_value, unit, goal_direction,
-       recurrence_type, recurrence_interval, days_of_week, times_per_week, start_date, auto_rule,
+       recurrence_type, recurrence_interval, days_of_week, weekly_goal, start_date, auto_rule,
        sort_order, created_at
      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
        (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM habits), ?)`,
@@ -101,11 +101,21 @@ export async function updateHabit(
     `UPDATE habits SET
        name = ?, category_id = ?, color = ?, type = ?, goal_value = ?, unit = ?,
        goal_direction = ?, recurrence_type = ?, recurrence_interval = ?, days_of_week = ?,
-       times_per_week = ?, start_date = ?, auto_rule = ?
+       weekly_goal = ?, start_date = ?, auto_rule = ?
      WHERE id = ?`,
     ...inputParams(input),
     id,
   );
+  notifyDbChanged();
+}
+
+/** Stores the user's order: the habit at `ids[i]` gets `sort_order = i`. */
+export async function reorderHabits(db: SQLiteDatabase, ids: readonly number[]): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    for (const [position, id] of ids.entries()) {
+      await db.runAsync('UPDATE habits SET sort_order = ? WHERE id = ?', position, id);
+    }
+  });
   notifyDbChanged();
 }
 

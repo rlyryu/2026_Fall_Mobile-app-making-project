@@ -1,9 +1,10 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Button, useTheme } from 'react-native-paper';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { EmptyState } from '@/components/common/empty-state';
 import { HabitForm } from '@/components/habit-form/habit-form';
 import { Spacing } from '@/constants/theme';
@@ -20,6 +21,7 @@ export default function EditHabitScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const habitId = Number(id);
   const habit = useHabit(habitId);
+  const dialogs = useDialogs();
 
   if (habit === undefined) {
     return (
@@ -39,26 +41,18 @@ export default function EditHabitScreen() {
   }
 
   const confirmArchive = () =>
-    Alert.alert(
-      t('habitForm.archiveConfirmTitle'),
-      t('habitForm.archiveConfirmMessage', { name: habit.name }),
-      [
-        { text: t('common.cancel'), style: 'cancel' },
-        {
-          text: t('habitForm.archive'),
-          style: 'destructive',
-          onPress: async () => {
-            try {
-              // Archived from the logical today on: not due today or later, past days unchanged.
-              await archiveHabit(db, habit.id, today);
-              router.back();
-            } catch {
-              Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
-            }
-          },
-        },
-      ],
-    );
+    dialogs.confirm({
+      title: t('habitForm.archiveConfirmTitle'),
+      message: t('habitForm.archiveConfirmMessage', { name: habit.name }),
+      confirmLabel: t('habitForm.archive'),
+      onConfirm: () => {
+        // Archived from the logical today on: not due today or later, past days unchanged.
+        archiveHabit(db, habit.id, today).then(
+          () => router.back(),
+          () => dialogs.notifyError(),
+        );
+      },
+    });
 
   return (
     <HabitForm

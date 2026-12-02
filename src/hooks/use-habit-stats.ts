@@ -12,7 +12,7 @@ import { useSettings } from './use-settings';
 export interface HabitStat {
   /** Achievement over the current month (same rules as the habit detail "This month"). */
   monthRate: Rate;
-  /** Consecutive successes as of today (days; weeks for weekly_count habits). */
+  /** Consecutive successful days as of today. */
   currentStreak: number;
 }
 

@@ -8,8 +8,9 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
+import { Dialog, Portal, Text, useTheme } from 'react-native-paper';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import { Border, Size, Weight } from '@/constants/theme';
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
@@ -41,7 +42,7 @@ export function HourPickerDialog({ value, onDismiss, onSelect, title }: Props) {
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Title>{title ?? t('settings.dayStartHour')}</Dialog.Title>
         <Dialog.Content>
           <View style={[styles.wheel, { height: ROW * Size.pickerRows }]}>
@@ -86,11 +87,13 @@ export function HourPickerDialog({ value, onDismiss, onSelect, title }: Props) {
             />
           </View>
         </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          <Button onPress={() => onSelect(selected)}>{t('common.ok')}</Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            { label: t('common.cancel'), onPress: onDismiss },
+            { label: t('common.ok'), onPress: () => onSelect(selected), primary: true },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }

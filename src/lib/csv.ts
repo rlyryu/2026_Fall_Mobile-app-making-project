@@ -65,15 +65,13 @@ export function buildLogsCsv(
 }
 
 export interface MonthReportCsvLabels {
-  header: [habit: string, category: string, unit: string, done: string, scheduled: string, pct: string];
+  header: [habit: string, category: string, done: string, scheduled: string, pct: string];
   uncategorized: string;
-  unitDays: string;
-  unitWeeks: string;
 }
 
 /**
- * One row per habit for `month`, using the same `getRate` as the Report tab
- * (days for day-based habits, weeks for weekly_count). pct is empty when nothing was scheduled.
+ * One row per habit for `month`, using the same `getRate` (days) as the Report tab.
+ * pct is empty when nothing was scheduled.
  */
 export function buildMonthReportCsv(
   habits: readonly Habit[],
@@ -91,7 +89,6 @@ export function buildMonthReportCsv(
     return [
       h.name,
       h.categoryId === null ? labels.uncategorized : (categoryName.get(h.categoryId) ?? labels.uncategorized),
-      h.recurrenceType === 'weekly_count' ? labels.unitWeeks : labels.unitDays,
       r.done,
       r.scheduled,
       r.pct,

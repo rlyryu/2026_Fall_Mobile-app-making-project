@@ -4,7 +4,7 @@ import { Text, useTheme } from 'react-native-paper';
 
 import { openHabit } from '@/components/common/open-habit';
 import { ProgressBar } from '@/components/common/progress-bar';
-import { Spacing, Weight } from '@/constants/theme';
+import { Border, Spacing, Weight } from '@/constants/theme';
 import type { WeeklyGoal } from '@/lib/calendar';
 import type { Habit } from '@/lib/types';
 
@@ -14,7 +14,28 @@ const RESULT_KEY = {
   pending: 'report.goalPending',
 } as const;
 
-/** Weekly report: progress of each times-per-week habit in the shown week. */
+type Result = keyof typeof RESULT_KEY;
+
+/** Achieved = solid, in progress = outlined, missed = dashed (shape, not color). */
+function ResultBadge({ result, label }: { result: Result; label: string }) {
+  const theme = useTheme();
+  const ink = theme.colors.onSurface;
+  return (
+    <View
+      style={[
+        styles.badge,
+        { borderColor: ink },
+        result === 'done' && { backgroundColor: ink },
+        result === 'missed' && styles.dashed,
+      ]}>
+      <Text variant="labelMedium" style={result === 'done' ? [styles.bold, { color: theme.colors.background }] : null}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+/** Home: progress of each habit with a weekly goal in the shown week. */
 export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -41,15 +62,13 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
               result: resultText,
             })}>
             <View style={styles.goalText}>
-              <Text variant="bodyMedium" numberOfLines={1} style={styles.name}>
+              <Text variant="bodyLarge" numberOfLines={1} style={styles.name}>
                 {habit.name}
               </Text>
               <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
                 {progress}
               </Text>
-              <Text variant="labelMedium" style={result === 'done' ? styles.bold : null}>
-                {resultText}
-              </Text>
+              <ResultBadge result={result} label={resultText} />
             </View>
             <ProgressBar ratio={ratio} color={theme.colors.onSurface} />
           </Pressable>
@@ -60,9 +79,11 @@ export function WeeklyGoals({ goals }: { goals: WeeklyGoal<Habit>[] }) {
 }
 
 const styles = StyleSheet.create({
-  section: { paddingHorizontal: Spacing.md, paddingTop: Spacing.md, gap: Spacing.md },
-  goal: { gap: Spacing.xs },
+  section: { paddingHorizontal: Spacing.md, paddingTop: Spacing.lg, gap: Spacing.sm },
+  goal: { gap: Spacing.sm, paddingVertical: Spacing.sm },
   goalText: { flexDirection: 'row', alignItems: 'center', gap: Spacing.sm },
   name: { flex: 1 },
+  badge: { borderWidth: Border.width, paddingHorizontal: Spacing.tight, paddingVertical: Spacing.hair },
+  dashed: { borderStyle: 'dashed' },
   bold: { fontWeight: Weight.bold },
 });

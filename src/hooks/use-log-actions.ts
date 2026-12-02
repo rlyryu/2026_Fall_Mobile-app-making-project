@@ -1,8 +1,7 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
-import { Alert } from 'react-native';
-import { useTranslation } from 'react-i18next';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { deleteLog, setLogValue } from '@/db/logs';
 import { getStep, nextQuantityValue, roundValue } from '@/lib/quantity';
 import type { TodayItem } from '@/lib/today';
@@ -14,14 +13,14 @@ import type { ISODate } from '@/lib/types';
  */
 export function useLogActions(date: ISODate) {
   const db = useSQLiteContext();
-  const { t } = useTranslation();
+  const dialogs = useDialogs();
 
   return useMemo(() => {
     const guard = async (task: () => Promise<void>) => {
       try {
         await task();
       } catch {
-        Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+        dialogs.notifyError();
       }
     };
 
@@ -62,5 +61,5 @@ export function useLogActions(date: ISODate) {
       /** Back to "unrecorded". */
       clear: (item: TodayItem) => guard(() => deleteLog(db, item.habit.id, date)),
     };
-  }, [db, date, t]);
+  }, [db, date, dialogs]);
 }

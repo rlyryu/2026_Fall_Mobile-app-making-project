@@ -33,7 +33,10 @@ export interface HabitRow {
   recurrence_type: string;
   recurrence_interval: number;
   days_of_week: string;
+  /** Unused since migration v5. */
   times_per_week: number | null;
+  /** Migration v5. */
+  weekly_goal: number | null;
   start_date: string;
   archived_at: string | null;
   sort_order: number;
@@ -90,13 +93,10 @@ export function rowToHabit(r: HabitRow): Habit {
     goalValue: type === 'check' ? 1 : r.goal_value,
     unit: r.unit,
     goalDirection: type === 'quantity' && r.goal_direction === 'at_most' ? 'at_most' : 'at_least',
-    recurrenceType:
-      r.recurrence_type === 'weekdays' || r.recurrence_type === 'weekly_count'
-        ? r.recurrence_type
-        : 'daily',
+    recurrenceType: r.recurrence_type === 'weekdays' ? 'weekdays' : 'daily',
     recurrenceInterval: r.recurrence_interval === 2 ? 2 : 1,
     daysOfWeek: parseDaysOfWeek(r.days_of_week),
-    timesPerWeek: r.times_per_week,
+    weeklyGoal: r.weekly_goal,
     startDate: r.start_date,
     archivedAt: r.archived_at,
     sortOrder: r.sort_order,

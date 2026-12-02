@@ -20,7 +20,7 @@ export type AppLanguage = 'ko' | 'en';
 
 export type HabitType = 'check' | 'quantity';
 export type GoalDirection = 'at_least' | 'at_most';
-export type RecurrenceType = 'daily' | 'weekdays' | 'weekly_count';
+export type RecurrenceType = 'daily' | 'weekdays';
 export type RecurrenceInterval = 1 | 2;
 export type LogSource = 'manual' | 'auto';
 
@@ -49,8 +49,8 @@ export interface Habit {
   recurrenceInterval: RecurrenceInterval;
   /** Only meaningful for `weekdays`. */
   daysOfWeek: IsoWeekday[];
-  /** Only meaningful for `weekly_count` (1-7). */
-  timesPerWeek: number | null;
+  /** Optional goal "N times a week" (1-7), judged apart from the day-by-day achievement rate. */
+  weeklyGoal: number | null;
   startDate: ISODate;
   /** Logical date the habit was archived; the habit is not due on/after it. */
   archivedAt: ISODate | null;
@@ -69,7 +69,7 @@ export type HabitRule = Pick<
   | 'recurrenceType'
   | 'recurrenceInterval'
   | 'daysOfWeek'
-  | 'timesPerWeek'
+  | 'weeklyGoal'
   | 'startDate'
   | 'archivedAt'
 >;

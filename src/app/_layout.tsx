@@ -3,17 +3,19 @@ import * as SplashScreen from 'expo-splash-screen';
 import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo } from 'react';
-import { Button, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StackHeader } from '@/components/common/app-bar';
-import { Spacing, Weight } from '@/constants/theme';
+import { DialogProvider } from '@/components/common/dialogs';
+import { Border, Spacing, Weight } from '@/constants/theme';
 import { initDatabase } from '@/db/migrations';
 import i18n from '@/i18n';
 import { AppServices } from '@/components/app-services';
 import { SettingsProvider, useSettings } from '@/hooks/use-settings';
+import { LIGHT_PALETTE } from '@/lib/palette';
 import { createAppTheme } from '@/theme';
 
 // Keep the native splash up until the DB and settings are ready (see SettingsProvider).
@@ -29,7 +31,9 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Text style={styles.errorTitle}>{i18n.t('common.errorTitle')}</Text>
       <Text>{i18n.t('common.errorGeneric')}</Text>
       {__DEV__ ? <Text>{error.message}</Text> : null}
-      <Button title={i18n.t('common.retry')} onPress={() => void retry()} />
+      <Pressable onPress={() => void retry()} accessibilityRole="button" style={styles.retry}>
+        <Text>{i18n.t('common.retry')}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -50,6 +54,7 @@ function ThemedStack() {
       <ThemeProvider value={theme.navigation}>
         {/* A custom background can be dark while the system is light, so don't use "auto". */}
         <StatusBar style={theme.paper.dark ? 'light' : 'dark'} />
+        <DialogProvider>
         <Stack
           screenOptions={{
             header: (props) => <StackHeader {...props} />,
@@ -64,6 +69,7 @@ function ThemedStack() {
           <Stack.Screen name="habit/new" options={{ presentation: 'modal' }} />
           <Stack.Screen name="habit/[id]/edit" options={{ presentation: 'modal' }} />
         </Stack>
+        </DialogProvider>
       </ThemeProvider>
     </PaperProvider>
   );
@@ -86,4 +92,6 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   error: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.md, padding: Spacing.lg },
   errorTitle: { fontWeight: Weight.bold },
+  // Outlined square, like the app's buttons (the theme isn't available here).
+  retry: { borderWidth: Border.width, borderColor: LIGHT_PALETTE.ink, paddingHorizontal: Spacing.lg, paddingVertical: Spacing.sm },
 });

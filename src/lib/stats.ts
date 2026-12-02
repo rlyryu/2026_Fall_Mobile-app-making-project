@@ -5,7 +5,7 @@
  * `getDayState` so the same habit/date can never look different in two places.
  *
  * `today` is always the *logical* today (`getLogicalDate`). `weekStart` is the week_start
- * setting; it is needed for biweekly parity and for weekly_count week boundaries.
+ * setting; it is needed for biweekly parity and for weekly-goal week boundaries.
  */
 import { isValueCompleted } from './completion';
 import {
@@ -42,8 +42,6 @@ export function groupLogsByHabit(logs: readonly HabitLog[]): Record<number, Reco
   return out;
 }
 
-const isWeeklyCount = (h: HabitRule) => h.recurrenceType === 'weekly_count';
-
 /**
  * State of one habit on one date.
  *
@@ -55,9 +53,8 @@ const isWeeklyCount = (h: HabitRule) => h.recurrenceType === 'weekly_count';
  *   success: it stays `missed`/`today_pending`.
  * - Not a scheduled weekday (incl. the off week of a biweekly habit) -> `not_scheduled`,
  *   even if a stray log exists.
- * - weekly_count has no scheduled days: only days that meet the goal are `done`, other past
- *   days are `not_scheduled`. Weekly success is judged by `getWeekResult`.
- *   Unrecorded *today* is `today_pending` so the Today screen can show it as actionable.
+ * A weekly goal does not change any of this: a scheduled day not done is `missed`.
+ * Weekly success is judged apart, by `getWeekResult`.
  */
 export function getDayState(
   habit: HabitRule,
@@ -69,33 +66,31 @@ export function getDayState(
   if (!isHabitActiveOn(habit, date)) return 'not_scheduled';
   if (compareISODate(date, today) > 0) return 'future';
 
-  const weekly = isWeeklyCount(habit);
-  if (!weekly && !isHabitDueOn(habit, date, weekStart)) return 'not_scheduled';
+  if (!isHabitDueOn(habit, date, weekStart)) return 'not_scheduled';
 
   const value = values[date] ?? null;
   if (isValueCompleted(habit, value)) return 'done';
 
   const atMost = habit.type === 'quantity' && habit.goalDirection === 'at_most';
   const overLimit = atMost && value !== null && value > habit.goalValue;
-  if (overLimit && !weekly) return 'missed';
+  if (overLimit) return 'missed';
 
   if (!atMost && value !== null && value > 0) return 'partial';
 
-  if (date === today) return 'today_pending';
-  return weekly ? 'not_scheduled' : 'missed';
+  return date === today ? 'today_pending' : 'missed';
 }
 
 // ---------------------------------------------------------------------------
-// Weekly (weekly_count) results
+// Weekly goal results
 // ---------------------------------------------------------------------------
 
 export type WeekResult = 'done' | 'missed' | 'pending' | 'inactive';
 
 /**
- * Result of the week that starts on `weekStartDate` for a weekly_count habit:
- * `done` when completed days >= times_per_week; `missed` when the week is over without
- * reaching it; `pending` while still in progress; `inactive` when the habit is not active
- * on any day of that week.
+ * Weekly-goal result of the week that starts on `weekStartDate`: `done` when the goal is
+ * reached; `missed` when the week is over without reaching it; `pending` while still in
+ * progress; `inactive` when no day of that week is scheduled (not active yet / any more, or
+ * the off week of a biweekly habit).
  */
 export function getWeekResult(
   habit: HabitRule,
@@ -104,14 +99,11 @@ export function getWeekResult(
   today: ISODate,
   weekStart: WeekStart,
 ): WeekResult {
-  const weekEnd = addDays(weekStartDate, 6);
-  const activeSomeDay =
-    compareISODate(weekEnd, habit.startDate) >= 0 &&
-    (habit.archivedAt === null || compareISODate(weekStartDate, habit.archivedAt) < 0);
-  if (!activeSomeDay) return 'inactive';
+  const progress = getWeeklyProgress(habit, values, weekStartDate, weekStart);
+  if (!progress.weekDates.some((d) => isHabitDueOn(habit, d, weekStart))) return 'inactive';
 
-  if (getWeeklyProgress(habit, values, weekStartDate, weekStart).achieved) return 'done';
-  return compareISODate(weekEnd, today) < 0 ? 'missed' : 'pending';
+  if (progress.achieved) return 'done';
+  return compareISODate(addDays(weekStartDate, 6), today) < 0 ? 'missed' : 'pending';
 }
 
 // ---------------------------------------------------------------------------
@@ -136,13 +128,10 @@ export function sumRates(rates: readonly Rate[]): Rate {
 }
 
 /**
- * Achievement rate over `from..to` (inclusive).
+ * Achievement rate over `from..to` (inclusive), in days. Weekly goals play no part.
  * Denominator = scheduled days in the past, plus today only if already done (an unrecorded
  * today is not counted against you). Unrecorded `at_most` days are in the denominator but
  * never in the numerator.
- *
- * weekly_count: unit is weeks. A week belongs to the range when its first day is in
- * `from..to`; it counts once finished, or earlier if already achieved.
  */
 export function getRate(
   habit: HabitRule,
@@ -155,29 +144,15 @@ export function getRate(
   let done = 0;
   let scheduled = 0;
 
-  if (isWeeklyCount(habit)) {
-    let w = getWeekStart(from, weekStart);
-    if (compareISODate(w, from) < 0) w = addDays(w, 7);
-    for (; compareISODate(w, to) <= 0 && compareISODate(w, today) <= 0; w = addDays(w, 7)) {
-      const result = getWeekResult(habit, values, w, today, weekStart);
-      if (result === 'done') {
-        done++;
-        scheduled++;
-      } else if (result === 'missed') {
-        scheduled++;
-      }
-    }
-  } else {
-    const first = compareISODate(from, habit.startDate) > 0 ? from : habit.startDate;
-    const last = compareISODate(to, today) < 0 ? to : today;
-    for (let d = first; compareISODate(d, last) <= 0; d = addDays(d, 1)) {
-      const state = getDayState(habit, d, values, today, weekStart);
-      if (state === 'done') {
-        done++;
-        scheduled++;
-      } else if (d !== today && (state === 'missed' || state === 'partial')) {
-        scheduled++;
-      }
+  const first = compareISODate(from, habit.startDate) > 0 ? from : habit.startDate;
+  const last = compareISODate(to, today) < 0 ? to : today;
+  for (let d = first; compareISODate(d, last) <= 0; d = addDays(d, 1)) {
+    const state = getDayState(habit, d, values, today, weekStart);
+    if (state === 'done') {
+      done++;
+      scheduled++;
+    } else if (d !== today && (state === 'missed' || state === 'partial')) {
+      scheduled++;
     }
   }
   return { done, scheduled, pct: calcPct(done, scheduled) };
@@ -190,7 +165,7 @@ export function getRate(
 export interface StreakRun {
   start: ISODate;
   end: ISODate;
-  /** Days (daily/weekdays) or weeks (weekly_count). */
+  /** Number of days. */
   length: number;
 }
 
@@ -202,11 +177,9 @@ export interface Streaks {
 
 /**
  * Streaks of consecutive successes.
- * - daily/weekdays: consecutive *scheduled* days that are `done`; unscheduled days are skipped
- *   (they never break a run). A `missed`/`partial` day breaks it. An unrecorded today does not.
- * - weekly_count: consecutive achieved weeks (length counts weeks; start/end are the first day
- *   of the first week and last day of the last week). The in-progress week does not break it.
- * `current` is the run that is still alive as of today (0 if the latest resolved day/week failed).
+ * Consecutive *scheduled* days that are `done`; unscheduled days are skipped (they never break
+ * a run). A `missed`/`partial` day breaks it. An unrecorded today does not.
+ * `current` is the run that is still alive as of today (0 if the latest resolved day failed).
  * `top3` is sorted by length, then by recency.
  */
 function computeStreaks(
@@ -230,19 +203,10 @@ function computeStreaks(
     cur = null;
   };
 
-  if (isWeeklyCount(habit)) {
-    let w = getWeekStart(habit.startDate, weekStart);
-    for (; compareISODate(w, last) <= 0; w = addDays(w, 7)) {
-      const result = getWeekResult(habit, values, w, last, weekStart);
-      if (result === 'done') extend(w, addDays(w, 6));
-      else if (result === 'missed') breakRun();
-    }
-  } else {
-    for (let d = habit.startDate; compareISODate(d, last) <= 0; d = addDays(d, 1)) {
-      const state = getDayState(habit, d, values, today, weekStart);
-      if (state === 'done') extend(d, d);
-      else if (state === 'missed' || state === 'partial') breakRun();
-    }
+  for (let d = habit.startDate; compareISODate(d, last) <= 0; d = addDays(d, 1)) {
+    const state = getDayState(habit, d, values, today, weekStart);
+    if (state === 'done') extend(d, d);
+    else if (state === 'missed' || state === 'partial') breakRun();
   }
 
   const current = (cur as StreakRun | null)?.length ?? 0;
@@ -286,7 +250,7 @@ export interface MonthStat extends Rate {
 
 /**
  * Achievement per month for the `n` months ending at `endMonth`, oldest first.
- * `done` = achieved days (weekly_count: achieved weeks), using the same rules as `getRate`.
+ * `done` = achieved days, using the same rules as `getRate`.
  */
 export function getMonthHistory(
   habit: HabitRule,
@@ -320,7 +284,7 @@ export interface PeriodStat extends Rate {
 
 /**
  * Achievement per week / month / year for the `n` periods ending at the one that contains
- * `today`, oldest first. Same rules as `getRate` (weekly_count: unit = weeks).
+ * `today`, oldest first. Same rules as `getRate`.
  */
 export function getPeriodHistory(
   habit: HabitRule,
@@ -352,7 +316,7 @@ export function getPeriodHistory(
 /**
  * Done/scheduled across habits on one date (for the monthly view's per-day bar).
  * `scheduled` counts every habit whose state is done, partial, missed or today_pending
- * (so today's bar shows progress so far); weekly_count habits only count on days they were done.
+ * (so today's bar shows progress so far).
  */
 export function getDayAggregate(
   date: ISODate,

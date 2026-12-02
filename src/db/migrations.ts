@@ -93,6 +93,16 @@ CREATE TABLE habit_photos (
 );
 `,
   },
+  {
+    // "N times a week" is no longer a repeat type but an optional goal on any habit. Former
+    // times-per-week habits become daily habits with that goal. (`times_per_week` is unused.)
+    version: 5,
+    sql: `
+ALTER TABLE habits ADD COLUMN weekly_goal INTEGER CHECK (weekly_goal IS NULL OR weekly_goal BETWEEN 1 AND 7);
+UPDATE habits SET weekly_goal = times_per_week, recurrence_type = 'daily', times_per_week = NULL
+WHERE recurrence_type = 'weekly_count';
+`,
+  },
 ];
 
 export const LATEST_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version;

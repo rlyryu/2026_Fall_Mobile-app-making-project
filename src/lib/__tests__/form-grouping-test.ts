@@ -1,6 +1,6 @@
 import { DEFAULT_HABIT_COLOR } from '../colors';
 import { groupByCategory } from '../grouping';
-import { DEFAULT_TIMES_PER_WEEK, emptyDraft, habitToDraft } from '../habit-draft';
+import { emptyDraft, habitToDraft } from '../habit-draft';
 import type { Category, Habit } from '../types';
 import { normalizeHabitDraft, validateHabitDraft } from '../validation';
 import { sortWeekdaysForDisplay } from '../week';
@@ -17,7 +17,7 @@ const habit: Habit = {
   recurrenceType: 'weekdays',
   recurrenceInterval: 2,
   daysOfWeek: [1, 3],
-  timesPerWeek: null,
+  weeklyGoal: null,
   startDate: '2026-11-01',
   archivedAt: null,
   sortOrder: 0,
@@ -35,7 +35,7 @@ describe('emptyDraft', () => {
       color: DEFAULT_HABIT_COLOR,
       startDate: '2026-11-14',
       categoryId: null,
-      timesPerWeek: DEFAULT_TIMES_PER_WEEK,
+      weeklyGoal: habit.weeklyGoal,
     });
     expect(validateHabitDraft(d).name).toBe('nameRequired'); // only the name is missing
     expect(Object.keys(validateHabitDraft(d))).toEqual(['name']);
@@ -54,7 +54,7 @@ describe('habitToDraft', () => {
       recurrenceType: habit.recurrenceType,
       recurrenceInterval: habit.recurrenceInterval,
       daysOfWeek: habit.daysOfWeek,
-      timesPerWeek: habit.timesPerWeek,
+      weeklyGoal: habit.weeklyGoal,
       categoryId: habit.categoryId,
       color: habit.color,
       startDate: habit.startDate,
@@ -62,11 +62,11 @@ describe('habitToDraft', () => {
     });
   });
 
-  it('check habits get an empty goal field; missing timesPerWeek gets the default', () => {
-    const d = habitToDraft({ ...habit, type: 'check', goalValue: 1, unit: null, timesPerWeek: null });
+  it('check habits get an empty goal field and keep their weekly goal', () => {
+    const d = habitToDraft({ ...habit, type: 'check', goalValue: 1, unit: null, weeklyGoal: 4 });
     expect(d.goalValueText).toBe('');
     expect(d.unit).toBe('');
-    expect(d.timesPerWeek).toBe(DEFAULT_TIMES_PER_WEEK);
+    expect(d.weeklyGoal).toBe(4);
   });
 });
 

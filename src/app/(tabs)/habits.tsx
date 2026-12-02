@@ -6,6 +6,7 @@ import { IconButton, useTheme } from 'react-native-paper';
 
 import { EmptyState } from '@/components/common/empty-state';
 import { openHabit } from '@/components/common/open-habit';
+import { appIcon } from '@/components/common/app-icon';
 import { type CategoryTab, CategoryTabs } from '@/components/habits/category-tabs';
 import { HabitListRow } from '@/components/habits/habit-list-row';
 import { RateMeter } from '@/components/habits/rate-meter';
@@ -27,6 +28,11 @@ export default function HabitsScreen() {
     navigation.setOptions({
       headerRight: () => (
         <View style={styles.headerActions}>
+          <IconButton
+            icon={appIcon('reorder')}
+            accessibilityLabel={t('habits.reorder')}
+            onPress={() => router.push('/reorder')}
+          />
           <IconButton
             icon="folder-outline"
             accessibilityLabel={t('habits.manageCategories')}
@@ -59,9 +65,10 @@ export default function HabitsScreen() {
   );
   // A category tab that no longer exists (deleted / emptied) falls back to "All".
   const activeId = tabs.some((tab) => tab.id === selectedId) ? selectedId : null;
+  // The user's own order (habits already arrive in it), filtered by the chosen category.
   const rows = useMemo(
-    () => (groups ?? []).filter((g) => activeId === null || g.categoryId === activeId).flatMap((g) => g.data),
-    [groups, activeId],
+    () => (habits ?? []).filter((h) => activeId === null || h.categoryId === activeId),
+    [habits, activeId],
   );
 
   return (

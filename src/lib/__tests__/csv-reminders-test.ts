@@ -63,24 +63,22 @@ describe('buildLogsCsv', () => {
 });
 
 describe('buildMonthReportCsv', () => {
-  it('uses getRate per habit, days vs weeks, empty pct when nothing scheduled', () => {
+  it('uses getRate per habit, in days, with an empty pct when nothing is scheduled', () => {
     const habits = [
       habit(1, { name: '운동' }),
-      habit(2, { name: '독서', recurrenceType: 'weekly_count', timesPerWeek: 2 }),
+      habit(2, { name: '독서', weeklyGoal: 2 }),
       habit(3, { name: '신규', startDate: '2026-12-01' }),
     ];
-    const logs = { 1: { '2026-11-01': 1, '2026-11-02': 1 }, 2: { '2026-11-02': 1, '2026-11-03': 1 } };
+    const logs = { 1: { '2026-11-01': 1, '2026-11-02': 1 }, 2: { '2026-11-02': 1 } };
     const csv = buildMonthReportCsv(habits, cats, logs, '2026-11', '2026-11-14', 'sun', {
-      header: ['습관', '카테고리', '단위', '달성', '예정', '달성률(%)'],
+      header: ['습관', '카테고리', '달성', '예정', '달성률(%)'],
       uncategorized: '미분류',
-      unitDays: '일',
-      unitWeeks: '주',
     });
     expect(csv.slice(1).split('\r\n')).toEqual([
-      '습관,카테고리,단위,달성,예정,달성률(%)',
-      '운동,미분류,일,2,13,15',
-      '독서,미분류,주,1,1,100',
-      '신규,미분류,일,0,0,',
+      '습관,카테고리,달성,예정,달성률(%)',
+      '운동,미분류,2,13,15',
+      '독서,미분류,1,13,8',
+      '신규,미분류,0,0,',
       '',
     ]);
   });
@@ -100,11 +98,10 @@ describe('reminders', () => {
       habit(1),
       habit(2),
       habit(3, { recurrenceType: 'weekdays', daysOfWeek: [2] }), // Tuesdays: not due
-      habit(4, { recurrenceType: 'weekly_count', timesPerWeek: 1 }), // achieved on Sunday
-      habit(5, { recurrenceType: 'weekly_count', timesPerWeek: 2 }), // 1 of 2: still open
+      habit(4, { weeklyGoal: 1 }), // weekly goal met on Sunday, but still open today
     ];
-    const logs = { 1: { [today]: 1 }, 4: { '2026-11-15': 1 }, 5: { '2026-11-15': 1 } };
-    expect(countOpenHabits(habits, logs, today, today, 'sun')).toBe(2); // habits 2 and 5
+    const logs = { 1: { [today]: 1 }, 4: { '2026-11-15': 1 } };
+    expect(countOpenHabits(habits, logs, today, today, 'sun')).toBe(2); // habits 2 and 4
   });
 
   it('plans today (open count) and upcoming days (due count), skipping past times and empty days', () => {

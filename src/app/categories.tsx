@@ -2,9 +2,10 @@ import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { Button, IconButton, Text, useTheme } from 'react-native-paper';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { EmptyState } from '@/components/common/empty-state';
 import { CategoryDialog } from '@/components/common/category-dialog';
 import { Border, Size, Spacing } from '@/constants/theme';
@@ -19,26 +20,25 @@ export default function CategoriesScreen() {
   const theme = useTheme();
   const db = useSQLiteContext();
   const categories = useCategories();
+  const dialogs = useDialogs();
   const [editing, setEditing] = useState<Editing | null>(null);
 
   const run = async (task: () => Promise<unknown>) => {
     try {
       await task();
     } catch {
-      Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+      dialogs.notifyError();
     }
   };
 
   const confirmDelete = (c: Category) =>
-    Alert.alert(t('categories.deleteConfirmTitle'), t('categories.deleteConfirmMessage', { name: c.name }), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('common.delete'),
-        style: 'destructive',
-        // Habits in this category become uncategorized via FK ON DELETE SET NULL.
-        onPress: () => void run(() => deleteCategory(db, c.id)),
-      },
-    ]);
+    dialogs.confirm({
+      title: t('categories.deleteConfirmTitle'),
+      message: t('categories.deleteConfirmMessage', { name: c.name }),
+      confirmLabel: t('common.delete'),
+      // Habits in this category become uncategorized via FK ON DELETE SET NULL.
+      onConfirm: () => void run(() => deleteCategory(db, c.id)),
+    });
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>

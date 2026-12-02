@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Image, StyleSheet } from 'react-native';
 import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import { Border, Spacing } from '@/constants/theme';
 import type { PhotoSource } from '@/photos/pick';
 
@@ -23,7 +24,7 @@ export function PhotoDialog({ habitName, uri, willCheck, onDismiss, onPick, onRe
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Title>{habitName}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           {uri ? (
@@ -45,11 +46,13 @@ export function PhotoDialog({ habitName, uri, willCheck, onDismiss, onPick, onRe
             </Text>
           ) : null}
         </Dialog.Content>
-        <Dialog.Actions>
-          {uri ? <Button onPress={onRemove}>{t('photo.remove')}</Button> : null}
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            ...(uri ? [{ label: t('photo.remove'), onPress: onRemove }] : []),
+            { label: t('common.cancel'), onPress: onDismiss },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }

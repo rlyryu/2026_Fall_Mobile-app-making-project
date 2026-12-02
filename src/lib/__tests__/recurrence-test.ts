@@ -33,24 +33,16 @@ describe('active range (start_date / archived_at)', () => {
     expect(isHabitActiveOn(makeRule({ startDate: '2026-03-10' }), '2099-01-01')).toBe(true);
   });
 
-  it('applies to weekdays and weekly_count too', () => {
+  it('applies to weekdays too', () => {
     const weekdays = makeRule({
       recurrenceType: 'weekdays',
       daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
       startDate: '2026-03-10',
       archivedAt: '2026-03-20',
     });
-    const weekly = makeRule({
-      recurrenceType: 'weekly_count',
-      timesPerWeek: 3,
-      startDate: '2026-03-10',
-      archivedAt: '2026-03-20',
-    });
-    for (const r of [weekdays, weekly]) {
-      expect(isHabitDueOn(r, '2026-03-09', 'mon')).toBe(false);
-      expect(isHabitDueOn(r, '2026-03-10', 'mon')).toBe(true);
-      expect(isHabitDueOn(r, '2026-03-20', 'mon')).toBe(false);
-    }
+    expect(isHabitDueOn(weekdays, '2026-03-09', 'mon')).toBe(false);
+    expect(isHabitDueOn(weekdays, '2026-03-10', 'mon')).toBe(true);
+    expect(isHabitDueOn(weekdays, '2026-03-20', 'mon')).toBe(false);
   });
 });
 
@@ -165,12 +157,5 @@ describe('weekdays, every other week', () => {
     // Under sun-start the base week ends Sat 01-31, so Sun 02-01 is in an off week.
     expect(isHabitDueOn(r, '2026-02-01', 'sun')).toBe(false);
     expect(isHabitDueOn(r, '2026-02-08', 'sun')).toBe(true);
-  });
-});
-
-describe('weekly_count', () => {
-  it('is due every day regardless of weekday', () => {
-    const rule = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2 });
-    expect(dueDatesBetween(rule, '2026-11-16', '2026-11-22', 'mon')).toHaveLength(7);
   });
 });

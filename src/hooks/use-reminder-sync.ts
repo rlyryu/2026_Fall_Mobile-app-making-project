@@ -11,7 +11,6 @@ import { addDays, getLogicalDate } from '@/lib/date';
 import { planReminders, REMINDER_DAYS } from '@/lib/reminders';
 import { groupLogsByHabit } from '@/lib/stats';
 import type { AppSettings } from '@/lib/types';
-import { getWeekStart } from '@/lib/week';
 import {
   cancelReminders,
   configureNotifications,
@@ -31,8 +30,7 @@ async function syncReminders(db: SQLiteDatabase, settings: AppSettings, t: T): P
   const today = getLogicalDate(new Date(now), settings.dayStartHour);
   const [habits, logs] = await Promise.all([
     listHabitsActiveBetween(db, today, addDays(today, REMINDER_DAYS - 1)),
-    // today's week too, so a weekly_count habit already achieved this week isn't counted
-    listLogsInRange(db, getWeekStart(today, settings.weekStart), today),
+    listLogsInRange(db, today, today),
   ]);
   const plan = planReminders(
     habits,

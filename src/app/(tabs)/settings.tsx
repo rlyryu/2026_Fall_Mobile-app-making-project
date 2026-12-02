@@ -3,9 +3,10 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReactNode } from 'react';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { Icon, Text, TouchableRipple, useTheme } from 'react-native-paper';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { FormSection } from '@/components/common/form-section';
 import { MonoSegmented } from '@/components/common/mono-segmented';
 import { MonoSwitch } from '@/components/common/mono-switch';
@@ -77,6 +78,7 @@ export default function SettingsScreen() {
   const db = useSQLiteContext();
   const { settings } = useSettings();
   const { exportAllLogs } = useCsvExport();
+  const dialogs = useDialogs();
   const [hourPicker, setHourPicker] = useState<'dayStart' | 'reminder' | null>(null);
   const [exporting, setExporting] = useState(false);
 
@@ -84,7 +86,7 @@ export default function SettingsScreen() {
     try {
       await setSetting(db, key, value);
     } catch {
-      Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+      dialogs.notifyError();
     }
   };
 
@@ -92,7 +94,7 @@ export default function SettingsScreen() {
     if (!on) return save('reminderHour', null);
     // Ask only when the user turns it on; keep it off if they decline.
     if (!(await requestNotificationPermission())) {
-      Alert.alert(t('settings.reminder'), t('settings.reminderDenied'));
+      dialogs.notify(t('settings.reminder'), t('settings.reminderDenied'));
       return;
     }
     await save('reminderHour', DEFAULT_REMINDER_HOUR);

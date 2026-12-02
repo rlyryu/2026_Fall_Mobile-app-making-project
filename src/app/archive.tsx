@@ -2,9 +2,10 @@ import { format } from 'date-fns';
 import { Stack } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Alert, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { IconButton, useTheme } from 'react-native-paper';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { EmptyState } from '@/components/common/empty-state';
 import { openHabit } from '@/components/common/open-habit';
 import { HabitListRow } from '@/components/habits/habit-list-row';
@@ -23,25 +24,24 @@ export default function ArchiveScreen() {
   const { dateLocale } = useSettings();
   const habits = useHabits({ archived: true });
   const categories = useCategories();
+  const dialogs = useDialogs();
 
   const run = async (task: () => Promise<unknown>) => {
     try {
       await task();
     } catch {
-      Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+      dialogs.notifyError();
     }
   };
 
   const confirmDelete = (h: Habit) =>
-    Alert.alert(t('archive.deleteConfirmTitle'), t('archive.deleteConfirmMessage', { name: h.name }), [
-      { text: t('common.cancel'), style: 'cancel' },
-      {
-        text: t('archive.deletePermanently'),
-        style: 'destructive',
-        // Logs and photo records are removed too (FK ON DELETE CASCADE); then the photo files.
-        onPress: () => void run(() => deleteHabit(db, h.id).then(() => sweepPhotos(db))),
-      },
-    ]);
+    dialogs.confirm({
+      title: t('archive.deleteConfirmTitle'),
+      message: t('archive.deleteConfirmMessage', { name: h.name }),
+      confirmLabel: t('common.delete'),
+      // Logs and photo records are removed too (FK ON DELETE CASCADE); then the photo files.
+      onConfirm: () => void run(() => deleteHabit(db, h.id).then(() => sweepPhotos(db))),
+    });
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.colors.background }]}>

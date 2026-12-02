@@ -20,7 +20,8 @@ export interface HabitDraft {
   recurrenceType: RecurrenceType;
   recurrenceInterval: RecurrenceInterval;
   daysOfWeek: IsoWeekday[];
-  timesPerWeek: number;
+  /** null = no weekly goal. */
+  weeklyGoal: number | null;
   categoryId: number | null;
   color: string;
   startDate: ISODate;
@@ -38,7 +39,7 @@ export interface HabitInput {
   recurrenceType: RecurrenceType;
   recurrenceInterval: RecurrenceInterval;
   daysOfWeek: IsoWeekday[];
-  timesPerWeek: number | null;
+  weeklyGoal: number | null;
   categoryId: number | null;
   color: string;
   startDate: ISODate;
@@ -50,19 +51,24 @@ export type HabitFieldError =
   | 'nameRequired'
   | 'goalInvalid'
   | 'daysRequired'
-  | 'timesPerWeekRange'
+  | 'weeklyGoalRange'
   | 'colorInvalid'
   | 'startDateInvalid'
   | 'autoRuleInvalid';
 
 export type HabitDraftErrors = Partial<
   Record<
-    'name' | 'goalValue' | 'daysOfWeek' | 'timesPerWeek' | 'color' | 'startDate' | 'autoRule',
+    'name' | 'goalValue' | 'daysOfWeek' | 'weeklyGoal' | 'color' | 'startDate' | 'autoRule',
     HabitFieldError
   >
 >;
 
 export const MAX_NAME_LENGTH = 50;
+
+/** The most days a week the habit can be done on, so the highest possible weekly goal. */
+export function maxWeeklyGoal(draft: Pick<HabitDraft, 'recurrenceType' | 'daysOfWeek'>): number {
+  return draft.recurrenceType === 'weekdays' ? new Set(draft.daysOfWeek).size : 7;
+}
 
 /**
  * Parses a user-typed decimal. Accepts `,` as decimal separator (e.g. "1,5").
@@ -88,11 +94,11 @@ export function validateHabitDraft(draft: HabitDraft): HabitDraftErrors {
     errors.daysOfWeek = 'daysRequired';
   }
 
-  if (
-    draft.recurrenceType === 'weekly_count' &&
-    !(Number.isInteger(draft.timesPerWeek) && draft.timesPerWeek >= 1 && draft.timesPerWeek <= 7)
-  ) {
-    errors.timesPerWeek = 'timesPerWeekRange';
+  const goal = draft.weeklyGoal;
+  const max = maxWeeklyGoal(draft);
+  // With no day chosen yet the days error is enough.
+  if (goal !== null && max > 0 && !(Number.isInteger(goal) && goal >= 1 && goal <= max)) {
+    errors.weeklyGoal = 'weeklyGoalRange';
   }
 
   if (!isValidHexColor(draft.color)) errors.color = 'colorInvalid';
@@ -128,7 +134,7 @@ export function normalizeHabitDraft(draft: HabitDraft): HabitInput {
     recurrenceType: draft.recurrenceType,
     recurrenceInterval: isWeekdays ? draft.recurrenceInterval : 1,
     daysOfWeek: isWeekdays ? [...new Set(draft.daysOfWeek)].sort((a, b) => a - b) : [],
-    timesPerWeek: draft.recurrenceType === 'weekly_count' ? draft.timesPerWeek : null,
+    weeklyGoal: draft.weeklyGoal,
     categoryId: draft.categoryId,
     color: draft.color.toUpperCase(),
     startDate: draft.startDate,

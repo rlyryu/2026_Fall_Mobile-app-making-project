@@ -125,16 +125,13 @@ describe('getDayState: weekdays', () => {
   });
 });
 
-describe('getDayState: weekly_count', () => {
-  const r = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2, startDate: '2026-11-01' });
-  it('only days that were done are shown; other past days are not_scheduled', () => {
-    expect(state(r, '2026-11-10', done('2026-11-10'))).toBe('done');
-    expect(state(r, '2026-11-09', {})).toBe('not_scheduled');
-  });
-  it('unrecorded today is pending; future is future; before start is not_scheduled', () => {
-    expect(state(r, '2026-11-14', {})).toBe('today_pending');
-    expect(state(r, '2026-11-15', {})).toBe('future');
-    expect(state(r, '2026-10-31', done('2026-10-31'))).toBe('not_scheduled');
+describe('getDayState: weekly goal', () => {
+  const r = daily({ weeklyGoal: 3 });
+  it('changes nothing: a scheduled day not done is still missed', () => {
+    const v = done('2026-11-08', '2026-11-09', '2026-11-10'); // goal met this week
+    expect(state(r, '2026-11-10', v)).toBe('done');
+    expect(state(r, '2026-11-11', v)).toBe('missed');
+    expect(state(r, TODAY, v)).toBe('today_pending');
   });
 });
 
@@ -205,43 +202,40 @@ describe('getRate: daily/weekdays', () => {
   });
 });
 
-describe('getWeekResult / getRate: weekly_count', () => {
-  const r = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2, startDate: '2026-11-01' });
+describe('getWeekResult: weekly goal', () => {
+  const r = daily({ weeklyGoal: 2 });
 
-  it('a finished week below N is missed; in-progress below N is pending', () => {
+  it('a finished week below the goal is missed; in progress it is pending', () => {
     const v = done('2026-11-02', '2026-11-09');
     expect(getWeekResult(r, v, '2026-11-01', TODAY, 'sun')).toBe('missed');
     expect(getWeekResult(r, v, '2026-11-08', TODAY, 'sun')).toBe('pending');
     expect(getWeekResult(r, done('2026-11-09', '2026-11-10'), '2026-11-08', TODAY, 'sun')).toBe('done');
-    expect(getWeekResult(r, {}, '2026-10-25', TODAY, 'sun')).toBe('inactive');
-  });
-
-  it('in-progress week is excluded until achieved', () => {
-    const v = done('2026-11-02', '2026-11-04', '2026-11-09');
-    expect(getRate(r, v, '2026-11-01', '2026-11-30', TODAY, 'sun')).toEqual({ done: 1, scheduled: 1, pct: 100 });
-    const achieved = { ...v, '2026-11-10': 1 };
-    expect(getRate(r, achieved, '2026-11-01', '2026-11-30', TODAY, 'sun')).toEqual({ done: 2, scheduled: 2, pct: 100 });
-  });
-
-  it('a finished under-N week counts against the rate', () => {
-    expect(getRate(r, done('2026-11-02'), '2026-11-01', '2026-11-30', TODAY, 'sun')).toEqual({
-      done: 0,
-      scheduled: 1,
-      pct: 0,
-    });
   });
 
   it('week boundary follows week_start (Sat 11-07 + Sun 11-08)', () => {
     const v = done('2026-11-07', '2026-11-08');
-    // sun start: split across two weeks -> first week missed (1/2), second pending
-    expect(getRate(r, v, '2026-11-01', '2026-11-14', TODAY, 'sun')).toEqual({ done: 0, scheduled: 1, pct: 0 });
-    // mon start: both days in [11-02..11-08] -> achieved
-    expect(getRate(r, v, '2026-11-01', '2026-11-14', TODAY, 'mon')).toEqual({ done: 1, scheduled: 1, pct: 100 });
+    expect(getWeekResult(r, v, '2026-11-01', TODAY, 'sun')).toBe('missed');
+    expect(getWeekResult(r, v, '2026-11-02', TODAY, 'mon')).toBe('done');
   });
 
-  it('ignores archived weeks', () => {
-    const arch = { ...r, archivedAt: '2026-11-08' };
-    expect(getWeekResult(arch, {}, '2026-11-08', TODAY, 'sun')).toBe('inactive');
+  it('is inactive before the start, after archiving and in a biweekly off week', () => {
+    expect(getWeekResult(r, {}, '2026-10-25', TODAY, 'sun')).toBe('inactive');
+    expect(getWeekResult({ ...r, archivedAt: '2026-11-08' }, {}, '2026-11-08', TODAY, 'sun')).toBe('inactive');
+    const bi = makeRule({
+      recurrenceType: 'weekdays',
+      recurrenceInterval: 2,
+      daysOfWeek: [1, 3],
+      weeklyGoal: 2,
+      startDate: '2026-11-01',
+    });
+    expect(getWeekResult(bi, {}, '2026-11-08', TODAY, 'sun')).toBe('inactive');
+  });
+
+  it('does not change the achievement rate', () => {
+    const v = done('2026-11-09', '2026-11-10');
+    expect(getRate(r, v, '2026-11-08', '2026-11-14', TODAY, 'sun')).toEqual(
+      getRate(daily(), v, '2026-11-08', '2026-11-14', TODAY, 'sun'),
+    );
   });
 });
 
@@ -331,41 +325,6 @@ describe('getStreaks: weekdays', () => {
   });
 });
 
-describe('getStreaks: weekly_count (unit = weeks)', () => {
-  // sun weeks from 10-04: 10-04, 10-11, 10-18, 10-25, 11-01, 11-08(current)
-  const r = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2, startDate: '2026-10-04' });
-  const base = done(
-    '2026-10-05', '2026-10-06', // week 10-04 achieved
-    '2026-10-12', '2026-10-13', // week 10-11 achieved
-    '2026-10-19', // week 10-18 missed (1/2)
-    '2026-10-26', '2026-10-27', // week 10-25 achieved
-    '2026-11-02', '2026-11-03', // week 11-01 achieved
-    '2026-11-09', // week 11-08 in progress (1/2)
-  );
-
-  it('counts consecutive achieved weeks; the in-progress week does not break it', () => {
-    const s = getStreaks(r, base, TODAY, 'sun');
-    expect(s.current).toBe(2);
-    expect(s.best).toBe(2);
-    expect(s.top3).toEqual([
-      { start: '2026-10-25', end: '2026-11-07', length: 2 },
-      { start: '2026-10-04', end: '2026-10-17', length: 2 },
-    ]);
-  });
-
-  it('achieving the current week extends the streak', () => {
-    const s = getStreaks(r, { ...base, '2026-11-10': 1 }, TODAY, 'sun');
-    expect(s.current).toBe(3);
-    expect(s.top3[0]).toEqual({ start: '2026-10-25', end: '2026-11-14', length: 3 });
-  });
-
-  it('a finished week below N resets the current streak', () => {
-    const s = getStreaks(r, done('2026-10-05', '2026-10-06', '2026-10-12'), TODAY, 'sun');
-    expect(s.current).toBe(0);
-    expect(s.best).toBe(1);
-  });
-});
-
 describe('getMonthHistory', () => {
   it('returns n months oldest-first with done counts; only the current month is in progress', () => {
     const r = daily({ startDate: '2026-06-01' });
@@ -389,19 +348,6 @@ describe('getMonthHistory', () => {
     expect(h.map((m) => m.month)).toEqual(['2025-11', '2025-12', '2026-01', '2026-02']);
     expect(h.map((m) => m.scheduled)).toEqual([0, 17, 31, 28]);
     expect(h[0].pct).toBeNull();
-  });
-
-  it('weekly_count counts achieved weeks, attributed to the month the week starts in', () => {
-    const r = makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2, startDate: '2026-10-04' });
-    const v = done(
-      '2026-10-05', '2026-10-06', '2026-10-12', '2026-10-13', '2026-10-19',
-      '2026-10-26', '2026-10-27', '2026-11-02', '2026-11-03', '2026-11-09',
-    );
-    const h = getMonthHistory(r, v, '2026-11', TODAY, 'sun', 2);
-    // Oct weeks start 10-04, 10-11, 10-18, 10-25 -> 3 of 4 achieved
-    expect(h[0]).toMatchObject({ month: '2026-10', done: 3, scheduled: 4 });
-    // Nov: week 11-01 achieved; 11-08 still in progress -> excluded
-    expect(h[1]).toMatchObject({ month: '2026-11', done: 1, scheduled: 1, inProgress: true });
   });
 });
 
@@ -441,7 +387,7 @@ describe('getDayAggregate', () => {
     { id: 1, ...daily() }, // done
     { id: 2, ...daily() }, // missed
     { id: 3, ...makeRule({ recurrenceType: 'weekdays', daysOfWeek: [1], startDate: '2026-11-01' }) }, // Thu: not scheduled
-    { id: 4, ...makeRule({ recurrenceType: 'weekly_count', timesPerWeek: 2, startDate: '2026-11-01' }) }, // not done: not scheduled
+    { id: 4, ...daily({ weeklyGoal: 2 }) }, // a goal changes nothing: missed
     { id: 5, ...daily({ type: 'quantity', goalValue: 8 }) }, // partial
   ];
   const logs = groupLogsByHabit([
@@ -450,14 +396,7 @@ describe('getDayAggregate', () => {
   ]);
 
   it('counts done and scheduled across habits', () => {
-    expect(getDayAggregate('2026-11-12', habits, logs, TODAY, 'sun')).toEqual({ done: 1, scheduled: 3 });
-  });
-
-  it('weekly_count counts on days it was done', () => {
-    const withWeekly = groupLogsByHabit([
-      { id: 1, habitId: 4, date: '2026-11-12', value: 1, source: 'manual', updatedAt: 0 },
-    ]);
-    expect(getDayAggregate('2026-11-12', [habits[3]], withWeekly, TODAY, 'sun')).toEqual({ done: 1, scheduled: 1 });
+    expect(getDayAggregate('2026-11-12', habits, logs, TODAY, 'sun')).toEqual({ done: 1, scheduled: 4 });
   });
 
   it('today includes pending habits in scheduled; future is empty', () => {

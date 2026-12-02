@@ -32,6 +32,13 @@ describe('migrations', () => {
     expect(executed).toHaveLength(0);
   });
 
+  it('v5 turns times-per-week habits into daily habits with a weekly goal', () => {
+    const v5 = MIGRATIONS.find((m) => m.version === 5)!.sql.replace(/\s+/g, ' ');
+    expect(v5).toContain('ADD COLUMN weekly_goal');
+    expect(v5).toContain("SET weekly_goal = times_per_week, recurrence_type = 'daily'");
+    expect(v5).toContain("WHERE recurrence_type = 'weekly_count'");
+  });
+
   it('refuses a DB from a newer app version', async () => {
     const { db } = fakeDb(LATEST_VERSION + 1);
     await expect(migrateDbIfNeeded(db)).rejects.toThrow();
@@ -67,6 +74,7 @@ describe('mappers', () => {
       recurrence_interval: 2,
       days_of_week: '[1,3]',
       times_per_week: null,
+      weekly_goal: null,
       start_date: '2026-11-01',
       archived_at: null,
       sort_order: 0,

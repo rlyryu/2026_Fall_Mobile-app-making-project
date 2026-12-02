@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { Text, TouchableRipple, useTheme } from 'react-native-paper';
 
 import { Border, Opacity, Size, Spacing, Type } from '@/constants/theme';
@@ -16,10 +16,12 @@ interface Props {
   right?: ReactNode;
   /** Trailing buttons beside the row (e.g. restore/delete in the archive), outside `onPress`. */
   actions?: ReactNode;
+  /** Extra row style (e.g. a fixed height). */
+  style?: StyleProp<ViewStyle>;
 }
 
 /** One habit in the Habits list: emoji + name. No subtitle; details live in the habit detail screen. */
-export function HabitListRow({ habit, emoji, onPress, note, right, actions }: Props) {
+export function HabitListRow({ habit, emoji, onPress, note, right, actions, style }: Props) {
   const theme = useTheme();
   const secondary = { color: theme.colors.onSurfaceVariant, opacity: Opacity.secondaryText };
 
@@ -46,13 +48,17 @@ export function HabitListRow({ habit, emoji, onPress, note, right, actions }: Pr
     </View>
   );
 
-  const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }];
+  const rowStyle = [styles.row, { borderBottomColor: theme.colors.outlineVariant }, style];
   if (actions) {
     return (
       <View style={[rowStyle, styles.withActions]}>
-        <TouchableRipple onPress={onPress} accessibilityRole="button" style={styles.main}>
-          {content}
-        </TouchableRipple>
+        {onPress ? (
+          <TouchableRipple onPress={onPress} accessibilityRole="button" style={styles.main}>
+            {content}
+          </TouchableRipple>
+        ) : (
+          <View style={styles.main}>{content}</View>
+        )}
         {actions}
       </View>
     );

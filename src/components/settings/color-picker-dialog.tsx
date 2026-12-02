@@ -1,9 +1,10 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Button, Dialog, Portal, Text, useTheme } from 'react-native-paper';
+import { Dialog, Portal, Text, useTheme } from 'react-native-paper';
 import ColorPicker, { type ColorPickerRef, HueSlider, Panel1 } from 'reanimated-color-picker';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import { Border, Radius, Size, Spacing } from '@/constants/theme';
 import { normalizeHexColor } from '@/lib/colors';
 import { COLOR_HISTORY_SIZE, contrastRatio, MIN_READABLE_CONTRAST } from '@/lib/palette';
@@ -34,7 +35,7 @@ export function ColorPickerDialog({ title, value, against, history, onDismiss, o
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content style={styles.content}>
           <ColorPicker
@@ -87,14 +88,15 @@ export function ColorPickerDialog({ title, value, against, history, onDismiss, o
             </Text>
           ) : null}
         </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={() => onSelect(null)}>{t('settings.colorDefault')}</Button>
-          <View style={styles.spacer} />
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          {/* OK without a change must not pin the default (it follows light / dark mode). */}
-          <Button onPress={() => (color === value ? onDismiss() : onSelect(color))}>{t('common.ok')}</Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            { label: t('settings.colorDefault'), onPress: () => onSelect(null) },
+            { label: t('common.cancel'), onPress: onDismiss },
+            // OK without a change must not pin the default (it follows light / dark mode).
+            { label: t('common.ok'), onPress: () => (color === value ? onDismiss() : onSelect(color)), primary: true },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }
@@ -107,5 +109,4 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', gap: Spacing.xs },
   square: { width: Size.colorChip, height: Size.colorChip },
   empty: { borderStyle: 'dashed' },
-  spacer: { flex: 1 },
 });

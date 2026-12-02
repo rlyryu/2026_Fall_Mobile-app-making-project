@@ -57,45 +57,16 @@ export function isActiveInRange(
   );
 }
 
-export interface ReportRates {
-  /** daily / weekdays / biweekly habits. Unit: days. */
-  daily: Rate;
-  /** weekly_count habits. Unit: weeks (a week belongs to the period its first day is in). */
-  weekly: Rate;
-  hasDaily: boolean;
-  hasWeekly: boolean;
-}
-
-/**
- * Achievement over `from..to`, kept separate by unit so days and weeks are never added
- * together: each part is the sum of the habits' `getRate`.
- */
-export function getReportRates(
+/** Achievement over `from..to`: every habit's scheduled days added up. */
+export function getReportRate(
   habits: readonly HabitWithId[],
   logs: LogsByHabit,
   from: ISODate,
   to: ISODate,
   today: ISODate,
   weekStart: WeekStart,
-): ReportRates {
-  const weeklyHabits = habits.filter((h) => h.recurrenceType === 'weekly_count');
-  const dailyHabits = habits.filter((h) => h.recurrenceType !== 'weekly_count');
-  const rate = (list: readonly HabitWithId[]) =>
-    sumRates(list.map((h) => getRate(h, logs[h.id] ?? {}, from, to, today, weekStart)));
-  return {
-    daily: rate(dailyHabits),
-    weekly: rate(weeklyHabits),
-    hasDaily: dailyHabits.length > 0,
-    hasWeekly: weeklyHabits.length > 0,
-  };
-}
-
-/**
- * The single headline rate of a report: day-based habits when there are any, else the
- * times-per-week habits (days and weeks are never added together).
- */
-export function primaryRate(rates: ReportRates): Rate {
-  return rates.hasDaily ? rates.daily : rates.weekly;
+): Rate {
+  return sumRates(habits.map((h) => getRate(h, logs[h.id] ?? {}, from, to, today, weekStart)));
 }
 
 export interface WeeklyGoal<H extends HabitWithId = HabitWithId> {
@@ -107,7 +78,7 @@ export interface WeeklyGoal<H extends HabitWithId = HabitWithId> {
   result: Exclude<WeekResult, 'inactive'>;
 }
 
-/** Progress of every weekly_count habit active in the week containing `date`. */
+/** Progress of every habit with a weekly goal that is scheduled in the week containing `date`. */
 export function getWeeklyGoals<H extends HabitWithId>(
   habits: readonly H[],
   logs: LogsByHabit,
@@ -118,7 +89,7 @@ export function getWeeklyGoals<H extends HabitWithId>(
   const start = getWeekStart(date, weekStart);
   const goals: WeeklyGoal<H>[] = [];
   for (const habit of habits) {
-    if (habit.recurrenceType !== 'weekly_count') continue;
+    if (habit.weeklyGoal === null) continue;
     const values = logs[habit.id] ?? {};
     const result = getWeekResult(habit, values, start, today, weekStart);
     if (result === 'inactive') continue;

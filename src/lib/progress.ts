@@ -8,7 +8,7 @@ export interface WeeklyProgress {
   weekDates: ISODate[];
   /** Days in that week on which the habit was due and completed. */
   completedDays: number;
-  /** weekly_count: N. Other types: number of due days in the week. */
+  /** The habit's weekly goal, or else the number of due days in the week. */
   target: number;
   /** `completedDays >= target` (false when target is 0). */
   achieved: boolean;
@@ -20,8 +20,8 @@ export interface WeeklyProgress {
 export type ValuesByDate = Readonly<Record<ISODate, number | undefined>>;
 
 /**
- * Weekly progress for the week containing `date`.
- * For weekly_count this is "completed days / N"; extra completions beyond N still count.
+ * Weekly progress for the week containing `date`: "completed days / goal". Completions
+ * beyond the goal still count.
  */
 export function getWeeklyProgress(
   habit: HabitRule,
@@ -34,8 +34,7 @@ export function getWeeklyProgress(
 
   const completedDays = dueDates.filter((d) => isValueCompleted(habit, values[d] ?? null)).length;
 
-  const target =
-    habit.recurrenceType === 'weekly_count' ? (habit.timesPerWeek ?? 0) : dueDates.length;
+  const target = habit.weeklyGoal ?? dueDates.length;
 
   return {
     weekDates,

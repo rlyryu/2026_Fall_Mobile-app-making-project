@@ -8,7 +8,7 @@ export function makeRule(overrides: Partial<HabitRule> = {}): HabitRule {
     recurrenceType: 'daily',
     recurrenceInterval: 1,
     daysOfWeek: [],
-    timesPerWeek: null,
+    weeklyGoal: null,
     startDate: '2025-01-01',
     archivedAt: null,
     ...overrides,

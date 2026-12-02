@@ -28,7 +28,7 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
 
 | Path | Contents |
 |---|---|
-| `src/app/` | Routes only. `(tabs)/` holds Home (`index`, the main screen), Report (monthly/weekly toggle), Habits and Settings. Also `habit/new`, `habit/[id]` (detail), `habit/[id]/edit`, `categories`, `archive` |
+| `src/app/` | Routes only. `(tabs)/` holds Home (`index`, the main screen: week calendar, day checklist, weekly goals), Month (report), Habits and Settings. Also `habit/new`, `habit/[id]` (detail), `habit/[id]/edit`, `categories`, `archive`, `reorder` |
 | `src/lib/` | Pure domain logic with no React or DB, plus `__tests__/`. Most logic belongs here |
 | `src/db/` | SQLite schema/migrations, row mappers, query functions (one file per table) |
 | `src/hooks/` | `useDbQuery`, `useSettings` (context), `useLogicalToday`, data hooks, write hooks |
@@ -84,13 +84,21 @@ npx expo export --platform android --output-dir <tmp-dir>   # check that Metro c
     real modules' shapes and go through the same adapters (`native-shapes.ts`). Status is `ready` with
     `simulated: true`, and the `auto-check` screen shows a demo panel. Swapping in the real modules:
     `docs/auto-check-native.md`. Never import a native module at the top level of a shared file.
-- **`weekly_count`:** weekly success comes from `getWeekResult` / `getWeeklyProgress`.
-  - Days are shown only when done.
-  - For rates, a week belongs to the month its first day falls in.
-- **Report rates never mix units:** `getReportRates` (`src/lib/calendar.ts`) returns day-based habits
-  (days) and weekly_count habits (weeks) as two separate rates.
-- **Home** shows today. `‹ ›` can step back to fix past records, but the picked day resets to today when
-  the tab loses focus or the app goes to the background. Report cells are view-only (no jump to a day).
+- **Weekly goal** (`habits.weekly_goal`, 1-7 or none, any habit type): "at least N times a week", at most the
+  number of repeat days. It is judged only by `getWeekResult` / `getWeeklyProgress` and shown in Home's goals
+  section. It never changes day states, achievement rates, streaks or reminders: a scheduled day not done is
+  still missed. (The old "N times a week" repeat type is gone; migration v5 turned those habits into daily
+  habits with a goal.) A quantity habit counts a day when its daily goal is met.
+- **Report rate:** `getReportRate` (`src/lib/calendar.ts`) adds up scheduled days across habits.
+- **Home** shows today. `‹ ›` can step back to fix past records; the picked day resets to today only when
+  the user switches to another tab (opening a habit, the camera or the gallery keeps it). From the top it shows the week's
+  calendar (tap a day header to pick the day), that day's checklist and the weekly goals, separated by
+  divider lines (`today/week-overview.tsx`). Calendar cells are
+  view-only.
+- **Habit order** is the user's (`sort_order`, changed by dragging on the `reorder` screen). Home, Habits and the
+  reports list habits in that order, not grouped by category.
+- **Export** is local and shared through the system share sheet: CSV (`export/share-csv.ts`) and the habit
+  detail as a PNG (`export/share-image.ts`, react-native-view-shot; buttons are hidden while capturing).
 - **Tapping a habit's name** opens its detail everywhere (`openHabit`). On Home only the checkbox checks.
 
 ## Notifications and export
@@ -135,6 +143,11 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
   derived in `src/lib/palette.ts` and applied by `createAppTheme`. A custom background can be dark while the
   system is light, so never branch on `useColorScheme()` outside `_layout`.
 - **Date picking** uses our own `DatePickerDialog` (`components/common`), not the native picker.
+- **Dialogs and messages:** never use `Alert.alert` or other system-styled boxes. Use `useDialogs()`
+  (`notify`, `notifyError`, `confirm`), and build every dialog from `AppDialog` + `DialogButtons`
+  (`components/common/app-dialog.tsx`) so box and buttons match the design.
+- **Custom icons:** the design's own line icons are in `components/common/app-icon.tsx`
+  (react-native-svg, included in Expo Go), mirroring the Figma `Icons` frame.
 - **Proof photos** (`habit_photos`, migration v4; `src/photos/`, `src/lib/photo.ts`): one per habit and date,
   stored as a 512px center square in the document folder and never uploaded. Added from the Home row's
   camera button (adding one also checks an unchecked check habit; unchecking keeps the photo). The detail
@@ -160,11 +173,11 @@ Typed routes list `/habit/[id]` only as a literal path, so `router.push('/habit/
 ## Status
 
 - **Done:** M1–M4, patch steps A (Sunday-first weeks, `week.ts`), B (`stats.ts`), C (Report tab:
-  monthly/weekly views; Today renamed to Home), the v4 minimal visual design, and E (habit detail at
+  Today renamed to Home; the weekly view later moved onto Home), the v4 minimal visual design, and E (habit detail at
   `habit/[id]`, opened from the Habits list; edit is the header pencil).
 - **Pending:**
   - Patch D: `step_value` migration and "increment" field. Keep it in its own commit. Its migration comes
-    after the proof-photo one (v4), so it is v5.
+    after the weekly-goal one (v5), so it is v6.
   - Daily reminder + auto-check notifications (expo-notifications) and CSV export (expo-sharing,
     expo-file-system): done.
   - Auto check "no phone right after waking up": done for the class version on simulated sources.

@@ -3,8 +3,6 @@ import { DEFAULT_HABIT_COLOR } from './colors';
 import type { Habit, ISODate } from './types';
 import { formatNumber, type HabitDraft } from './validation';
 
-export const DEFAULT_TIMES_PER_WEEK = 3;
-
 /** Draft for a brand-new habit. */
 export function emptyDraft(startDate: ISODate, categoryId: number | null = null): HabitDraft {
   return {
@@ -16,7 +14,7 @@ export function emptyDraft(startDate: ISODate, categoryId: number | null = null)
     recurrenceType: 'daily',
     recurrenceInterval: 1,
     daysOfWeek: [],
-    timesPerWeek: DEFAULT_TIMES_PER_WEEK,
+    weeklyGoal: null,
     categoryId,
     color: DEFAULT_HABIT_COLOR,
     startDate,
@@ -35,7 +33,7 @@ export function habitToDraft(habit: Habit): HabitDraft {
     recurrenceType: habit.recurrenceType,
     recurrenceInterval: habit.recurrenceInterval,
     daysOfWeek: [...habit.daysOfWeek],
-    timesPerWeek: habit.timesPerWeek ?? DEFAULT_TIMES_PER_WEEK,
+    weeklyGoal: habit.weeklyGoal,
     categoryId: habit.categoryId,
     color: habit.color,
     startDate: habit.startDate,

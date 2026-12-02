@@ -108,19 +108,6 @@ describe('buildTodaySections', () => {
     expect(buildTodaySections([archivedLater], [], logs, '2026-11-12', today, 'sun')).toEqual([]);
   });
 
-  it('weekly_count items carry this week\'s progress (even when already achieved)', () => {
-    const weekly = habit(1, { recurrenceType: 'weekly_count', timesPerWeek: 2 });
-    const logs = { 1: { '2026-11-09': 1, '2026-11-10': 1 } };
-    const [section] = buildTodaySections([weekly], [], logs, today, today, 'sun');
-    expect(section.data[0].week).toMatchObject({ completedDays: 2, target: 2, achieved: true });
-    expect(section.data[0].state).toBe('today_pending'); // today itself is still unrecorded
-  });
-
-  it('non weekly_count items have no week progress', () => {
-    const [section] = buildTodaySections([habit(1)], [], {}, today, today, 'sun');
-    expect(section.data[0].week).toBeNull();
-  });
-
   it('orders habits by sort order within a group', () => {
     const sections = buildTodaySections(
       [habit(1, { sortOrder: 5 }), habit(2, { sortOrder: 1 })],

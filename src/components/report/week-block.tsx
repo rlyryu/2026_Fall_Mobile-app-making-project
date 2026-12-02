@@ -19,17 +19,22 @@ interface Props {
   logs: LogsByHabit;
   today: ISODate;
   weekStart: WeekStart;
-  /** Header "Week 2" with the week's rate at the right (monthly and weekly report). */
+  /** Header "Week 2". */
   weekNumber?: number;
+  /** The week's rate at the right of the header (monthly report). Leave out to show none. */
   pct?: number | null;
+  /** Home: the day whose records are shown above (filled), and picking another one. */
+  selected?: ISODate;
+  onSelectDate?: (date: ISODate) => void;
 }
 
 /**
  * One week of the report: a header, the weekday over date for each
  * column, then one row per habit. No rules or aggregates: just the day marks. A habit name
- * opens its detail; the day cells are view-only. Days with `inMonth: false` are left blank.
+ * opens its detail; with `onSelectDate` the day headers pick a day. The cells are view-only.
+ * Days with `inMonth: false` are left blank.
  */
-export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pct }: Props) {
+export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pct, selected, onSelectDate }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { dateLocale } = useSettings();
@@ -42,9 +47,11 @@ export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pc
       {weekNumber !== undefined ? (
         <View style={styles.header}>
           <Text variant="labelMedium">{t('report.weekN', { n: weekNumber })}</Text>
-          <Text variant="labelMedium" style={styles.bold}>
-            {pct === null || pct === undefined ? t('report.rateNone') : t('report.rate', { pct })}
-          </Text>
+          {pct === undefined ? null : (
+            <Text variant="labelMedium" style={styles.bold}>
+              {pct === null ? t('report.rateNone') : t('report.rate', { pct })}
+            </Text>
+          )}
         </View>
       ) : null}
 
@@ -55,20 +62,44 @@ export function WeekBlock({ week, habits, logs, today, weekStart, weekNumber, pc
           if (!d.inMonth) return <View key={d.date} style={styles.dayHeader} />;
           const future = compareISODate(d.date, today) > 0;
           const isToday = d.date === today;
-          return (
-            <View
-              key={d.date}
-              accessible
-              accessibilityLabel={fmt(d.date)}
-              style={[styles.dayHeader, isToday && { backgroundColor: theme.colors.surfaceVariant }]}>
-              <Text variant="labelMedium" style={{ color: theme.colors.onSurfaceVariant }}>
+          const isSelected = d.date === selected;
+          // Selected = filled with ink; today (when not selected) = tinted.
+          const color = isSelected ? theme.colors.background : undefined;
+          const content = (
+            <>
+              <Text variant="labelMedium" style={{ color: color ?? theme.colors.onSurfaceVariant }}>
                 {t(`weekday.${weekdays[i]}`)}
               </Text>
               <Text
                 variant="labelMedium"
-                style={[isToday && styles.bold, future && { color: theme.colors.onSurfaceDisabled }]}>
+                style={[
+                  (isToday || isSelected) && styles.bold,
+                  future && { color: theme.colors.onSurfaceDisabled },
+                  color ? { color } : null,
+                ]}>
                 {Number(d.date.slice(8))}
               </Text>
+            </>
+          );
+          const style = [
+            styles.dayHeader,
+            isToday && { backgroundColor: theme.colors.surfaceVariant },
+            isSelected && { backgroundColor: theme.colors.onSurface },
+          ];
+          return onSelectDate ? (
+            <Pressable
+              key={d.date}
+              disabled={future}
+              onPress={() => onSelectDate(d.date)}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected, disabled: future }}
+              accessibilityLabel={fmt(d.date)}
+              style={style}>
+              {content}
+            </Pressable>
+          ) : (
+            <View key={d.date} accessible accessibilityLabel={fmt(d.date)} style={style}>
+              {content}
             </View>
           );
         })}

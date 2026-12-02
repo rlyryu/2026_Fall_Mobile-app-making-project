@@ -20,14 +20,12 @@ export function isHabitActiveOn(
  * - daily: every day
  * - weekdays: listed ISO weekdays; with interval 2, only in even-numbered weeks counted
  *   from the week containing `startDate` (week 0), weeks delimited by `weekStart`
- * - weekly_count: every day (progress is tracked per week, see progress.ts)
  */
 export function isHabitDueOn(habit: HabitRule, date: ISODate, weekStart: WeekStart): boolean {
   if (!isHabitActiveOn(habit, date)) return false;
 
   switch (habit.recurrenceType) {
     case 'daily':
-    case 'weekly_count':
       return true;
     case 'weekdays': {
       if (!habit.daysOfWeek.includes(getIsoWeekday(date))) return false;

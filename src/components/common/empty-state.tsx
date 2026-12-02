@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
@@ -9,9 +9,11 @@ interface Props {
   title: string;
   hint?: string;
   icon?: ComponentProps<typeof MaterialCommunityIcons>['name'];
+  /** A button under the text (e.g. add the first item). */
+  action?: ReactNode;
 }
 
-export function EmptyState({ title, hint, icon = 'checkbox-blank-circle-outline' }: Props) {
+export function EmptyState({ title, hint, icon = 'checkbox-blank-circle-outline', action }: Props) {
   const theme = useTheme();
   return (
     <View style={styles.container}>
@@ -32,6 +34,7 @@ export function EmptyState({ title, hint, icon = 'checkbox-blank-circle-outline'
           {hint}
         </Text>
       ) : null}
+      {action}
     </View>
   );
 }

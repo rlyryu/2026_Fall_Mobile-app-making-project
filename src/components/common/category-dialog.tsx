@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StyleSheet, View } from 'react-native';
-import { Button, Dialog, HelperText, Portal, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
+import { Dialog, HelperText, Portal, Text, TextInput, TouchableRipple, useTheme } from 'react-native-paper';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import { Border, Radius, Size, Spacing, Type } from '@/constants/theme';
 import { CATEGORY_EMOJIS, DEFAULT_CATEGORY_EMOJI } from '@/lib/category-emoji';
 import { MAX_NAME_LENGTH } from '@/lib/validation';
@@ -49,7 +50,7 @@ export function CategoryDialog({
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Title>{title}</Dialog.Title>
         <Dialog.Content>
           <TextInput
@@ -91,11 +92,13 @@ export function CategoryDialog({
             })}
           </View>
         </Dialog.Content>
-        <Dialog.Actions>
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          <Button onPress={confirm}>{confirmLabel}</Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            { label: t('common.cancel'), onPress: onDismiss },
+            { label: confirmLabel, onPress: confirm, primary: true },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }

@@ -4,7 +4,6 @@
  * text is always current and a day with nothing left gets no reminder.
  */
 import { addDays, parseISODate } from './date';
-import { getWeeklyProgress } from './progress';
 import { isHabitDueOn } from './recurrence';
 import { getDayState, type LogsByHabit } from './stats';
 import type { Habit, ISODate, WeekStart } from './types';
@@ -31,7 +30,7 @@ export function reminderFireTime(date: ISODate, hour: number, dayStartHour: numb
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), hour).getTime();
 }
 
-/** Habits still open on `date`: due, not done; a weekly_count habit only while its week isn't achieved. */
+/** Habits still open on `date`: due and not done (a weekly goal doesn't change that). */
 export function countOpenHabits(
   habits: readonly Habit[],
   logs: LogsByHabit,
@@ -45,7 +44,6 @@ export function countOpenHabits(
     if (!isHabitDueOn(h, date, weekStart)) continue;
     const state = getDayState(h, date, values, today, weekStart);
     if (state === 'done' || state === 'not_scheduled') continue;
-    if (h.recurrenceType === 'weekly_count' && getWeeklyProgress(h, values, date, weekStart).achieved) continue;
     n++;
   }
   return n;

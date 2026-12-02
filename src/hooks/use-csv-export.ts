@@ -1,15 +1,14 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { listCategories } from '@/db/categories';
 import { listAllHabits, listHabitsActiveBetween } from '@/db/habits';
 import { listAllLogs, listLogsInRange } from '@/db/logs';
 import { shareCsv } from '@/export/share-csv';
 import { buildLogsCsv, buildMonthReportCsv } from '@/lib/csv';
-import { addDays, getMonthRange, type ISOMonth } from '@/lib/date';
-import { groupByCategory } from '@/lib/grouping';
+import { getMonthRange, type ISOMonth } from '@/lib/date';
 import { groupLogsByHabit } from '@/lib/stats';
 
 import { useLogicalToday } from './use-logical-today';
@@ -21,13 +20,14 @@ export function useCsvExport() {
   const { t } = useTranslation();
   const { weekStart } = useSettings().settings;
   const today = useLogicalToday();
+  const dialogs = useDialogs();
 
   return useMemo(() => {
     const run = async (task: () => Promise<'shared' | 'unavailable'>) => {
       try {
-        if ((await task()) === 'unavailable') Alert.alert(t('settings.exportUnavailable'));
+        if ((await task()) === 'unavailable') dialogs.notify(t('settings.exportUnavailable'));
       } catch {
-        Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+        dialogs.notifyError();
       }
     };
 
@@ -50,17 +50,15 @@ export function useCsvExport() {
           const [habits, categories, logs] = await Promise.all([
             listHabitsActiveBetween(db, start, end),
             listCategories(db),
-            listLogsInRange(db, start, addDays(end, 6)), // weekly_count weeks starting in the month
+            listLogsInRange(db, start, end),
           ]);
-          const ordered = groupByCategory(habits, categories, (h) => h.categoryId).flatMap((g) => g.data);
-          const csv = buildMonthReportCsv(ordered, categories, groupLogsByHabit(logs), month, today, weekStart, {
-            header: [t('csv.habit'), t('csv.category'), t('csv.rateUnit'), t('csv.done'), t('csv.scheduled'), t('csv.pct')],
+          // `habits` come in the user's own order, like the report on screen.
+          const csv = buildMonthReportCsv(habits, categories, groupLogsByHabit(logs), month, today, weekStart, {
+            header: [t('csv.habit'), t('csv.category'), t('csv.done'), t('csv.scheduled'), t('csv.pct')],
             uncategorized: t('habits.uncategorized'),
-            unitDays: t('csv.unitDays'),
-            unitWeeks: t('csv.unitWeeks'),
           });
           return shareCsv(`habit-report-${month}.csv`, csv, t('csv.shareReportTitle'));
         }),
     };
-  }, [db, t, today, weekStart]);
+  }, [db, t, today, weekStart, dialogs]);
 }

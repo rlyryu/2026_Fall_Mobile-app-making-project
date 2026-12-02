@@ -1,20 +1,23 @@
 import { format } from 'date-fns';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { type ComponentRef, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { IconButton, Text, useTheme } from 'react-native-paper';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppBar, AppBarButton, BackButton } from '@/components/common/app-bar';
+import { useDialogs } from '@/components/common/dialogs';
 import { EmptyState } from '@/components/common/empty-state';
 import { CalendarGrid } from '@/components/habit-detail/calendar-grid';
 import { type BarDatum, MonthBarChart } from '@/components/habit-detail/month-bar-chart';
 import { PeriodSwitch } from '@/components/habit-detail/period-switch';
+import { PhotoViewer } from '@/components/habit-detail/photo-viewer';
 import { SectionHeader } from '@/components/habit-detail/section-header';
 import { type StatTile, StatTiles } from '@/components/habit-detail/stat-tiles';
 import { type StreakItem, StreakList } from '@/components/habit-detail/streak-list';
 import { Size, Spacing } from '@/constants/theme';
+import { shareViewAsPng } from '@/export/share-image';
 import { useHabitDetail } from '@/hooks/use-habit-detail';
 import { useLogicalToday } from '@/hooks/use-logical-today';
 import { useSettings } from '@/hooks/use-settings';
@@ -56,6 +59,13 @@ export default function HabitDetailScreen() {
   const [longestFirst, setLongestFirst] = useState(true);
   // Calendar: the plain marks, or the proof photos on done days.
   const [showPhotos, setShowPhotos] = useState(false);
+  // The day whose photo is shown large.
+  const [viewing, setViewing] = useState<ISODate | null>(null);
+  // Exporting as an image: the part of the screen that is captured, and whether it is being
+  // captured (the buttons are hidden meanwhile, so they don't end up in the picture).
+  const shot = useRef<ComponentRef<typeof View>>(null);
+  const [capturing, setCapturing] = useState(false);
+  const dialogs = useDialogs();
 
   const fmt = (date: ISODate, key: 'dateFormat.short' | 'dateFormat.month' | 'dateFormat.monthShort' | 'dateFormat.monthYearShort') =>
     format(parseISODate(date), t(key), { locale: dateLocale });
@@ -73,16 +83,33 @@ export default function HabitDetailScreen() {
   }, [data, currentMonth, period, today, weekStart]);
 
   // No header bar: just back and edit, scrolling away with the content (see the design).
+  const exportImage = async () => {
+    setCapturing(true);
+    try {
+      // Let the screen redraw without the buttons before capturing it.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const result = await shareViewAsPng(shot, `habit-${habitId}-${today}`, t('habitDetail.exportTitle'));
+      if (result === 'unavailable') dialogs.notify(t('settings.exportUnavailable'));
+    } catch {
+      dialogs.notifyError();
+    } finally {
+      setCapturing(false);
+    }
+  };
+
   const appBar = (
     <AppBar
       left={<BackButton />}
       right={
         data ? (
-          <AppBarButton
-            icon="pencil-outline"
-            label={t('habitDetail.edit')}
-            onPress={() => router.push(`/habit/${habitId}/edit`)}
-          />
+          <>
+            <AppBarButton icon="export-variant" label={t('habitDetail.export')} onPress={() => void exportImage()} />
+            <AppBarButton
+              icon="pencil-outline"
+              label={t('habitDetail.edit')}
+              onPress={() => router.push(`/habit/${habitId}/edit`)}
+            />
+          </>
         ) : null
       }
     />
@@ -109,11 +136,8 @@ export default function HabitDetailScreen() {
   }
 
   const { habit, category, values, photos } = data;
-  const weekly = habit.recurrenceType === 'weekly_count';
   const { monthRate, streaks, runs, history } = stats;
   const pctText = (pct: number | null) => (pct === null ? t('report.rateNone') : `${pct}%`);
-  const unitKey = weekly ? 'habitDetail.unitWeeks' : 'habitDetail.unitDays';
-  const lengthKey = weekly ? 'habitDetail.streakWeeks' : 'habitDetail.streakDays';
 
   const tiles: StatTile[] = [
     {
@@ -121,8 +145,8 @@ export default function HabitDetailScreen() {
       value: monthRate.pct === null ? t('report.rateNone') : String(monthRate.pct),
       unit: monthRate.pct === null ? undefined : t('habitDetail.unitPct'),
     },
-    { label: t('habitDetail.currentStreak'), value: String(streaks.current), unit: t(unitKey, { count: streaks.current }) },
-    { label: t('habitDetail.bestStreak'), value: String(streaks.best), unit: t(unitKey, { count: streaks.best }) },
+    { label: t('habitDetail.currentStreak'), value: String(streaks.current), unit: t('habitDetail.unitDays', { count: streaks.current }) },
+    { label: t('habitDetail.bestStreak'), value: String(streaks.best), unit: t('habitDetail.unitDays', { count: streaks.best }) },
   ];
 
   const bars: BarDatum[] = history.map((m) => {
@@ -152,7 +176,7 @@ export default function HabitDetailScreen() {
     return {
       key: run.start,
       rangeLabel: ongoing ? `${range} · ${t('habitDetail.ongoing')}` : range,
-      lengthLabel: t(lengthKey, { count: run.length }),
+      lengthLabel: t('habitDetail.streakDays', { count: run.length }),
       ratio: streaks.best > 0 ? run.length / streaks.best : 0,
     };
   });
@@ -170,6 +194,8 @@ export default function HabitDetailScreen() {
     <ScrollView contentContainerStyle={styles.content}>
       {appBar}
 
+      {/* Everything below the app bar is what the exported picture shows. */}
+      <View ref={shot} collapsable={false} style={{ backgroundColor: theme.colors.background }}>
       {/* Category above the name (no subtitle) */}
       <View style={styles.intro}>
         <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
@@ -209,6 +235,7 @@ export default function HabitDetailScreen() {
         <SectionHeader
           title={fmt(getMonthRange(calMonth).start, 'dateFormat.monthYearShort')}
           right={
+            capturing ? undefined : (
             <View style={styles.monthNav}>
               <IconButton
                 icon={showPhotos ? 'image' : 'image-outline'}
@@ -237,6 +264,7 @@ export default function HabitDetailScreen() {
                 accessibilityLabel={t('report.nextMonth')}
               />
             </View>
+            )
           }
         />
         <CalendarGrid
@@ -246,6 +274,7 @@ export default function HabitDetailScreen() {
           stateFor={stateFor}
           labelFor={labelFor}
           photoFor={showPhotos ? photoFor : undefined}
+          onOpenPhoto={setViewing}
         />
       </View>
 
@@ -255,6 +284,7 @@ export default function HabitDetailScreen() {
           right={
             // The arrow shows the order the next tap switches to. A vector icon: arrow
             // characters render as color emoji on some phones.
+            capturing ? undefined : (
             <IconButton
               icon={longestFirst ? 'arrow-up' : 'arrow-down'}
               size={Size.tabIcon * 0.75}
@@ -262,6 +292,7 @@ export default function HabitDetailScreen() {
               onPress={() => setLongestFirst((v) => !v)}
               accessibilityLabel={t(longestFirst ? 'habitDetail.sortAsc' : 'habitDetail.sortDesc')}
             />
+            )
           }
         />
         {streakItems.length > 0 ? (
@@ -272,7 +303,16 @@ export default function HabitDetailScreen() {
           </Text>
         )}
       </View>
+      </View>
     </ScrollView>
+      {viewing && photos[viewing] ? (
+        <PhotoViewer
+          title={fmt(viewing, 'dateFormat.short')}
+          uri={photoUri(photos[viewing])}
+          accessibilityLabel={t('photo.current', { name: habit.name })}
+          onDismiss={() => setViewing(null)}
+        />
+      ) : null}
     </View>
   );
 }

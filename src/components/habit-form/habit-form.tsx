@@ -1,10 +1,12 @@
 import { router, Stack } from 'expo-router';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, TextInput, useTheme } from 'react-native-paper';
+import { Keyboard, ScrollView, StyleSheet, View } from 'react-native';
+import { Button, Text, TextInput, useTheme } from 'react-native-paper';
 
 import { AppBarButton } from '@/components/common/app-bar';
+import { useDialogs } from '@/components/common/dialogs';
+import { MessageDialog } from '@/components/common/message-dialog';
 import { Border, Spacing } from '@/constants/theme';
 import { useSettings } from '@/hooks/use-settings';
 import type { GoalDirection, HabitType, IsoWeekday, RecurrenceType } from '@/lib/types';
@@ -14,6 +16,7 @@ import {
   type HabitInput,
   hasErrors,
   MAX_NAME_LENGTH,
+  maxWeeklyGoal,
   normalizeHabitDraft,
   validateHabitDraft,
 } from '@/lib/validation';
@@ -36,17 +39,28 @@ interface Props {
   footer?: ReactNode;
 }
 
-const TIMES_PER_WEEK = [1, 2, 3, 4, 5, 6, 7] as const;
+/** The form label shown before each error in the "can't save" dialog. */
+const FIELD_LABEL = {
+  name: 'habitForm.name',
+  goalValue: 'habitForm.goalValue',
+  daysOfWeek: 'habitForm.recurrence',
+  weeklyGoal: 'habitForm.weeklyGoal',
+  color: null,
+  startDate: 'habitForm.startDate',
+  autoRule: 'habitForm.autoCheck',
+} as const;
 
 /** Add/edit form shared by `habit/new` and `habit/[id]/edit`. */
 export function HabitForm({ title, initial, onSubmit, footer }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { weekStart } = useSettings().settings;
+  const dialogs = useDialogs();
 
   const [draft, setDraft] = useState(initial);
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [showProblems, setShowProblems] = useState(false);
 
   const errors = validateHabitDraft(draft);
   const errorText = (e: HabitFieldError | undefined) =>
@@ -55,23 +69,43 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
   const set = <K extends keyof HabitDraft>(key: K, value: HabitDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
 
+  // A weekly goal can't exceed the days the habit is scheduled on, so it follows them down.
+  const withGoalInRange = (d: HabitDraft): HabitDraft => {
+    const max = maxWeeklyGoal(d);
+    return d.weeklyGoal !== null && max > 0 && d.weeklyGoal > max ? { ...d, weeklyGoal: max } : d;
+  };
+
   const toggleDay = (day: IsoWeekday) =>
-    setDraft((d) => ({
-      ...d,
-      daysOfWeek: d.daysOfWeek.includes(day)
-        ? d.daysOfWeek.filter((x) => x !== day)
-        : [...d.daysOfWeek, day],
-    }));
+    setDraft((d) =>
+      withGoalInRange({
+        ...d,
+        daysOfWeek: d.daysOfWeek.includes(day)
+          ? d.daysOfWeek.filter((x) => x !== day)
+          : [...d.daysOfWeek, day],
+      }),
+    );
+
+  // What stops the save, as "Field: message": the inline messages may be scrolled out of sight.
+  const problems = (Object.keys(errors) as (keyof typeof errors)[]).map((field) => {
+    const message = t(`validation.${errors[field]!}`);
+    const label = FIELD_LABEL[field];
+    return label ? `${t(label)}: ${message}` : message;
+  });
 
   const save = async () => {
     setSubmitted(true);
-    if (saving || hasErrors(errors)) return;
+    if (saving) return;
+    if (hasErrors(errors)) {
+      Keyboard.dismiss();
+      setShowProblems(true);
+      return;
+    }
     setSaving(true);
     try {
       await onSubmit(normalizeHabitDraft(draft));
     } catch {
       setSaving(false);
-      Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+      dialogs.notifyError();
     }
   };
 
@@ -162,14 +196,13 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
         {/* Recurrence */}
         <FormSection
           label={t('habitForm.recurrence')}
-          error={errorText(errors.daysOfWeek) ?? errorText(errors.timesPerWeek)}>
+          error={errorText(errors.daysOfWeek)}>
           <MonoSegmented<RecurrenceType>
             value={draft.recurrenceType}
-            onValueChange={(v) => set('recurrenceType', v)}
+            onValueChange={(v) => setDraft((d) => withGoalInRange({ ...d, recurrenceType: v }))}
             options={[
               { value: 'daily', label: t('habitForm.daily') },
               { value: 'weekdays', label: t('habitForm.weekdays') },
-              { value: 'weekly_count', label: t('habitForm.weeklyCount') },
             ]}
           />
           {draft.recurrenceType === 'weekdays' ? (
@@ -194,18 +227,23 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
               />
             </>
           ) : null}
-          {draft.recurrenceType === 'weekly_count' ? (
-            <ChoiceChips<number>
-              options={TIMES_PER_WEEK.map((n) => ({
-                value: n,
-                label: String(n),
-                accessibilityLabel: t('habitForm.timesPerWeek', { count: n }),
-              }))}
-              isSelected={(n) => draft.timesPerWeek === n}
-              onPress={(n) => set('timesPerWeek', n)}
-              fill
-            />
-          ) : null}
+        </FormSection>
+
+        {/* Weekly goal: optional, judged apart from the day-by-day rate. 0 = none. */}
+        <FormSection label={t('habitForm.weeklyGoal')} error={errorText(errors.weeklyGoal)}>
+          <ChoiceChips<number>
+            options={Array.from({ length: maxWeeklyGoal(draft) + 1 }, (_, n) => ({
+              value: n,
+              label: n === 0 ? t('habitForm.weeklyGoalNone') : String(n),
+              accessibilityLabel: n === 0 ? t('habitForm.weeklyGoalNone') : t('habitForm.timesPerWeek', { count: n }),
+            }))}
+            isSelected={(n) => (draft.weeklyGoal ?? 0) === n}
+            onPress={(n) => set('weeklyGoal', n === 0 ? null : n)}
+            fill
+          />
+          <Text variant="bodySmall" style={{ color: theme.colors.onSurfaceVariant }}>
+            {t('habitForm.weeklyGoalHint')}
+          </Text>
         </FormSection>
 
         <FormSection label={t('habitForm.category')}>
@@ -231,6 +269,15 @@ export function HabitForm({ title, initial, onSubmit, footer }: Props) {
         </Button>
       </View>
       </View>
+
+      {showProblems ? (
+        <MessageDialog
+          title={t('habitForm.cannotSave')}
+          lines={problems}
+          confirmLabel={t('common.ok')}
+          onConfirm={() => setShowProblems(false)}
+        />
+      ) : null}
     </>
   );
 }

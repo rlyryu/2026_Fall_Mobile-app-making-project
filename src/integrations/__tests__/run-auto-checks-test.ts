@@ -33,7 +33,7 @@ const habit: Habit = {
   recurrenceType: 'daily',
   recurrenceInterval: 1,
   daysOfWeek: [],
-  timesPerWeek: null,
+  weeklyGoal: null,
   startDate: '2026-11-01',
   archivedAt: null,
   sortOrder: 0,

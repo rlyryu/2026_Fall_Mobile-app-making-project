@@ -1,8 +1,8 @@
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert } from 'react-native';
 
+import { useDialogs } from '@/components/common/dialogs';
 import { setLogValue } from '@/db/logs';
 import { deletePhoto, listPhotosOnDate, setPhoto } from '@/db/photos';
 import type { TodayItem } from '@/lib/today';
@@ -16,6 +16,7 @@ import { useDbQuery } from './use-db-query';
 export function usePhotos(date: ISODate) {
   const db = useSQLiteContext();
   const { t } = useTranslation();
+  const dialogs = useDialogs();
   const query = useCallback(
     (database: Parameters<typeof listPhotosOnDate>[0]) => listPhotosOnDate(database, date),
     [date],
@@ -32,7 +33,7 @@ export function usePhotos(date: ISODate) {
         try {
           const picked = await pickPhoto(source);
           if (picked.status === 'denied') {
-            Alert.alert(t('photo.title'), t('photo.cameraDenied'));
+            dialogs.notify(t('photo.title'), t('photo.cameraDenied'));
             return;
           }
           if (picked.status === 'canceled') return;
@@ -43,7 +44,7 @@ export function usePhotos(date: ISODate) {
             await setLogValue(db, item.habit.id, date, 1);
           }
         } catch {
-          Alert.alert(t('common.errorTitle'), t('photo.failed'));
+          dialogs.notify(t('common.errorTitle'), t('photo.failed'));
         }
       },
 
@@ -52,11 +53,11 @@ export function usePhotos(date: ISODate) {
           await deletePhoto(db, habitId, date);
           deletePhotoFile(fileName);
         } catch {
-          Alert.alert(t('common.errorTitle'), t('common.errorGeneric'));
+          dialogs.notifyError();
         }
       },
     }),
-    [db, date, t],
+    [db, date, t, dialogs],
   );
 
   return { photos, ...actions };

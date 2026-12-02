@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Dialog, HelperText, Portal, TextInput } from 'react-native-paper';
+import { Dialog, HelperText, Portal, TextInput } from 'react-native-paper';
 
+import { AppDialog, DialogButtons } from '@/components/common/app-dialog';
 import type { TodayItem } from '@/lib/today';
 import { formatNumber, parseDecimal } from '@/lib/validation';
 
@@ -27,7 +28,7 @@ export function QuantityDialog({ item, onDismiss, onSubmit, onClear }: Props) {
 
   return (
     <Portal>
-      <Dialog visible onDismiss={onDismiss}>
+      <AppDialog visible onDismiss={onDismiss}>
         <Dialog.Title numberOfLines={2}>{habit.name}</Dialog.Title>
         <Dialog.Content>
           <TextInput
@@ -45,14 +46,14 @@ export function QuantityDialog({ item, onDismiss, onSubmit, onClear }: Props) {
             {t('today.invalidValue')}
           </HelperText>
         </Dialog.Content>
-        <Dialog.Actions>
-          {item.value !== null ? <Button onPress={onClear}>{t('today.clearRecord')}</Button> : null}
-          <Button onPress={onDismiss}>{t('common.cancel')}</Button>
-          <Button disabled={!valid} onPress={() => onSubmit(parsed)}>
-            {t('common.save')}
-          </Button>
-        </Dialog.Actions>
-      </Dialog>
+        <DialogButtons
+          buttons={[
+            ...(item.value !== null ? [{ label: t('today.clearRecord'), onPress: onClear }] : []),
+            { label: t('common.cancel'), onPress: onDismiss },
+            { label: t('common.save'), onPress: () => onSubmit(parsed), disabled: !valid, primary: true },
+          ]}
+        />
+      </AppDialog>
     </Portal>
   );
 }

@@ -43,6 +43,8 @@ export const Size = {
   progressBar: 2,
   tabIcon: 24,
   appBarIcon: 22,
+  /** Reorder screen: fixed row height (rows are placed by position while dragging). */
+  reorderRow: 56,
   /** Trailing chevron in settings rows. */
   chevron: 24,
   /** Monochrome switch: square track and knob. */

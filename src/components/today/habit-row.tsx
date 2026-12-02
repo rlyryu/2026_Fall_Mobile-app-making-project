@@ -27,17 +27,10 @@ interface Props {
 export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto, onPhoto, onOpen }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { habit, state, week } = item;
+  const { habit, state } = item;
   const done = state === 'done';
   const ink = theme.colors.onSurface;
   const secondary = { color: theme.colors.onSurfaceVariant, opacity: Opacity.secondaryText };
-
-  const weekLine = week ? (
-    <Text variant="bodySmall" style={secondary}>
-      {t('today.weekProgress', { done: week.completedDays, target: week.target })}
-      {week.achieved ? ` · ${t('today.weekAchieved')}` : ''}
-    </Text>
-  ) : null;
 
   const nameLine = (
     <Text variant="bodyLarge" numberOfLines={2}>
@@ -82,7 +75,6 @@ export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto
           <View style={styles.content}>
             <View style={styles.body}>
               {nameLine}
-              {weekLine}
             </View>
             {streakCount}
           </View>
@@ -117,7 +109,6 @@ export function HabitRow({ item, onToggle, onStep, onEditValue, streak, hasPhoto
             {streakCount}
             {photoButton}
           </View>
-          {weekLine}
           <ProgressBar ratio={q.ratio} color={barColor} />
         </View>
         <View style={styles.stepper}>

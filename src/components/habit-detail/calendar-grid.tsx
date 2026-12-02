@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text, useTheme } from 'react-native-paper';
 
 import { DayStateMark } from '@/components/common/day-state-mark';
@@ -19,10 +19,12 @@ interface Props {
   labelFor: (date: ISODate, state: DayState) => string;
   /** Photo view: image per date, shown on done days instead of the hatch. Omit for marks only. */
   photoFor?: (date: ISODate) => string | undefined;
+  /** Tapping a cell that shows a photo. */
+  onOpenPhoto?: (date: ISODate) => void;
 }
 
-/** One habit, one month: 7 columns of square cells; the cell itself is the state mark. View-only. */
-export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor, photoFor }: Props) {
+/** One habit, one month: 7 columns of square cells; the cell itself is the state mark. Records can't be edited here. */
+export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor, photoFor, onOpenPhoto }: Props) {
   const theme = useTheme();
 
   return (
@@ -49,13 +51,27 @@ export function CalendarGrid({ weeks, weekdayLabels, today, stateFor, labelFor, 
                 : state === 'not_scheduled'
                   ? theme.colors.outline
                   : undefined;
-            return (
+            // A photo is only drawn on a done day, so only those cells can be opened.
+            const photo = state === 'done' ? photoFor?.(d.date) : undefined;
+            const mark = (
+              <DayStateMark state={state} size={Size.calendarCell} photoUri={photo}>
+                <Text variant="labelMedium" style={[isToday && styles.bold, dim ? { color: dim } : null]}>
+                  {Number(d.date.slice(8))}
+                </Text>
+              </DayStateMark>
+            );
+            return photo && onOpenPhoto ? (
+              <Pressable
+                key={d.date}
+                onPress={() => onOpenPhoto(d.date)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel={labelFor(d.date, state)}
+                style={styles.cell}>
+                {mark}
+              </Pressable>
+            ) : (
               <View key={d.date} accessible accessibilityLabel={labelFor(d.date, state)} style={styles.cell}>
-                <DayStateMark state={state} size={Size.calendarCell} photoUri={photoFor?.(d.date)}>
-                  <Text variant="labelMedium" style={[isToday && styles.bold, dim ? { color: dim } : null]}>
-                    {Number(d.date.slice(8))}
-                  </Text>
-                </DayStateMark>
+                {mark}
               </View>
             );
           })}

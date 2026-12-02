@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/common/empty-state';
 import { Border, Size, Spacing } from '@/constants/theme';
 import { useReportData } from '@/hooks/use-report-data';
 import { useSettings } from '@/hooks/use-settings';
-import { buildMonthWeeks, getReportRates, primaryRate } from '@/lib/calendar';
+import { buildMonthWeeks, getReportRate } from '@/lib/calendar';
 import { addMonths, getMonthRange, type ISOMonth, parseISODate } from '@/lib/date';
 import type { ISODate } from '@/lib/types';
 
@@ -20,12 +20,12 @@ interface Props {
   currentMonth: ISOMonth;
   today: ISODate;
   onChangeMonth: (month: ISOMonth) => void;
-  /** Monthly/weekly switch row, shown under the period navigation. */
-  toggle?: ReactNode;
+  /** Trailing control beside the headline rate (share). */
+  action?: ReactNode;
 }
 
 /** Monthly report: the month as stacked week blocks. */
-export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle }: Props) {
+export function MonthReport({ month, currentMonth, today, onChangeMonth, action }: Props) {
   const { t } = useTranslation();
   const theme = useTheme();
   const { settings, dateLocale } = useSettings();
@@ -37,7 +37,7 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle 
     () =>
       data && {
         weeks: buildMonthWeeks(month, weekStart),
-        rates: getReportRates(data.habits, data.logs, start, end, today, weekStart),
+        rate: getReportRate(data.habits, data.logs, start, end, today, weekStart),
       },
     [data, month, start, end, today, weekStart],
   );
@@ -45,15 +45,14 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle 
   return (
     <View style={styles.screen}>
       <ReportHeader
-        variant="month"
         label={format(parseISODate(start), t('dateFormat.month'), { locale: dateLocale })}
         prevLabel={t('report.prevMonth')}
         nextLabel={t('report.nextMonth')}
         canGoNext={month < currentMonth}
         onPrev={() => onChangeMonth(addMonths(month, -1))}
         onNext={() => onChangeMonth(addMonths(month, 1))}
-        rates={view?.rates}
-        toggle={toggle}
+        rate={view?.rate}
+        action={action}
       />
 
       {data === undefined || view === undefined ? (
@@ -66,8 +65,13 @@ export function MonthReport({ month, currentMonth, today, onChangeMonth, toggle 
         <ScrollView contentContainerStyle={styles.content}>
           {view.weeks.map((week, i) => {
             const days = week.filter((d) => d.inMonth);
-            const weekRate = primaryRate(
-              getReportRates(data.habits, data.logs, days[0].date, days[days.length - 1].date, today, weekStart),
+            const weekRate = getReportRate(
+              data.habits,
+              data.logs,
+              days[0].date,
+              days[days.length - 1].date,
+              today,
+              weekStart,
             );
             return (
               <View key={week[0].date} style={styles.week}>
