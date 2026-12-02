@@ -31,7 +31,28 @@ yarn-error.*
 *.pem
 
 # local env files
+.env
 .env*.local
+
+# Claude Code local settings (settings.json is shared, settings.local.json is not)
+.claude/settings.local.json
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+
+# build outputs and test artifacts
+*.apk
+*.aab
+coverage/
+junit.xml
+
+# working files: design-sync diffs and scratch notes
+/*.patch
+/tmp/
+/scratch/
 
 # typescript
 *.tsbuildinfo
